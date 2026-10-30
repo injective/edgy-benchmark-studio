@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "benchmark": {
+    "id": "cyberpunk-2077",
+    "game": "Cyberpunk 2077",
+    "resolution": "1920 × 1080",
+    "settings": "Ultra preset · Ray tracing off · Native",
+    "notes": "Illustrative sample — not actual benchmark measurements.",
+    "illustrative": true,
+    "results": [
+      {
+        "id": "gpu-0",
+        "name": "GeForce RTX 4080",
+        "vendor": "NVIDIA",
+        "status": "ok",
+        "avgFps": 142.6,
+        "low1Fps": 106.3,
+        "color": "#bbf76a"
+      },
+      {
+        "id": "gpu-1",
+        "name": "Radeon RX 7900 XT",
+        "vendor": "AMD",
+        "status": "ok",
+        "avgFps": 128.4,
+        "low1Fps": 94.2,
+        "color": "#f58c79"
+      },
+      {
+        "id": "gpu-2",
+        "name": "GeForce RTX 4070",
+        "vendor": "NVIDIA",
+        "status": "ok",
+        "avgFps": 98.2,
+        "low1Fps": 72.8,
+        "color": "#76cbbb"
+      },
+      {
+        "id": "gpu-3",
+        "name": "Intel Arc A770",
+        "vendor": "Intel",
+        "status": "ok",
+        "avgFps": 61.7,
+        "low1Fps": 43.5,
+        "color": "#89aef6"
+      },
+      {
+        "id": "gpu-4",
+        "name": "GeForce RTX 4080",
+        "vendor": "NVIDIA",
+        "status": "ok",
+        "avgFps": 142.6,
+        "low1Fps": 106.3,
+        "color": "#bbf76a"
+      },
+      {
+        "id": "gpu-5",
+        "name": "Radeon RX 7900 XT",
+        "vendor": "AMD",
+        "status": "ok",
+        "avgFps": 128.4,
+        "low1Fps": 94.2,
+        "color": "#f58c79"
+      },
+      {
+        "id": "gpu-6",
+        "name": "GeForce RTX 4070",
+        "vendor": "NVIDIA",
+        "status": "ok",
+        "avgFps": 98.2,
+        "low1Fps": 72.8,
+        "color": "#76cbbb"
+      },
+      {
+        "id": "gpu-7",
+        "name": "Intel Arc A770",
+        "vendor": "Intel",
+        "status": "ok",
+        "avgFps": 61.7,
+        "low1Fps": 43.5,
+        "color": "#89aef6"
+      },
+      {
+        "id": "gpu-8",
+        "name": "GeForce RTX 4080",
+        "vendor": "NVIDIA",
+        "status": "ok",
+        "avgFps": 142.6,
+        "low1Fps": 106.3,
+        "color": "#bbf76a"
+      },
+      {
+        "id": "gpu-9",
+        "name": "Radeon RX 7900 XT",
+        "vendor": "AMD",
+        "status": "ok",
+        "avgFps": 128.4,
+        "low1Fps": 94.2,
+        "color": "#f58c79"
+      },
+      {
+        "id": "gpu-10",
+        "name": "GeForce RTX 4070",
+        "vendor": "NVIDIA",
+        "status": "ok",
+        "avgFps": 98.2,
+        "low1Fps": 72.8,
+        "color": "#76cbbb"
+      },
+      {
+        "id": "gpu-11",
+        "name": "Intel Arc A770",
+        "vendor": "Intel",
+        "status": "ok",
+        "avgFps": 61.7,
+        "low1Fps": 43.5,
+        "color": "#89aef6"
+      }
+    ]
+  },
+  "settings": {
+    "layout": "auto",
+    "metrics": "both",
+    "aspectRatio": "16:9",
+    "themeId": "dark",
+    "background": "transparent",
+    "sort": "manual",
+    "animation": "grow",
+    "durationSeconds": 3,
+    "fps": 30,
+    "outputSize": "1080",
+    "decimals": 1,
+    "accent": "#bbf76a",
+    "backgroundColor": "#121719"
+  }
+}

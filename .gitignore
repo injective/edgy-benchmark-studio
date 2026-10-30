@@ -1,0 +1,44 @@
+# IDE and editor settings
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+*~
+
+# Dependencies
+node_modules/
+.npm-cache/
+exports/
+.remotion/
+
+# Build output and caches
+dist/
+build/
+out/
+coverage/
+.cache/
+.next/
+.nuxt/
+.output/
+.turbo/
+.vite/
+*.tsbuildinfo
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+
+# Logs and temporary files
+logs/
+*.log
+tmp/
+temp/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
