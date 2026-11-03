@@ -1,14 +1,16 @@
 import {useEffect, useRef, useState, type ChangeEvent} from 'react';
 import {Player, type PlayerRef} from '@remotion/player';
 import {BenchmarkComposition} from '../../remotion/BenchmarkComposition';
+import {BenchmarkChart} from '../components/chart/BenchmarkChart';
 import {ChartSettings} from '../components/editor/ChartSettings';
+import {SyntheticMetricsEditor} from '../components/editor/SyntheticMetricsEditor';
 import {GPUResultsEditor} from '../components/editor/GPUResultsEditor';
 import {ExportPanel} from '../components/editor/ExportPanel';
 import {Field} from '../components/editor/Fields';
 import {parseProject, validationIssues, warnings, type Project} from '../models/project';
 import {freshSample} from '../data/sample';
 import {loadProject, saveProject} from '../state/persistence';
-import {outputDimensions, resolvedLayout} from '../utils/chart';
+import {compositionFrames, totalDurationSeconds, outputDimensions, resolvedLayout} from '../utils/chart';
 import {exportJSON} from '../utils/export';
 
 export function App() {
@@ -25,7 +27,7 @@ export function App() {
   const notices = warnings(project);
   const settings = project.settings;
   const dimensions = outputDimensions(settings);
-  const frames = Math.round(settings.fps * settings.durationSeconds);
+  const frames = compositionFrames(settings);
   useEffect(() => {
     setSaved(false);
     if (!allowSave || validationIssues(project).length) return;
@@ -35,7 +37,8 @@ export function App() {
     }, 350);
     return () => clearTimeout(timeout);
   }, [project, allowSave]);
-  useEffect(() => {player.current?.pause(); player.current?.seekTo(frames - 1); setPlaying(false);}, [frames, settings.animation]);
+  // Every edit returns to the finished, current chart; playback is explicitly restarted.
+  useEffect(() => {player.current?.pause(); player.current?.seekTo(frames - 1); setPlaying(false);}, [frames, project]);
   useEffect(() => {
     const current = player.current;
     const onEnd = () => setPlaying(false);
@@ -67,26 +70,32 @@ export function App() {
     <main className="workspace" data-mobile-tab={tab}>
       <aside className="data-panel panel"><div className="panel-heading"><h2>Benchmark data</h2><span className="panel-icon">≡</span></div><div className="panel-body">
         <section><div className="section-heading"><h2>Game & test setup</h2></div>
+          <Field label="Benchmark mode"><select value={project.benchmark.testMode} onChange={event => {const testMode = event.target.value as Project['benchmark']['testMode']; const previousDefault = testMode === 'synthetic' ? 'FRAMES PER SECOND · HIGHER IS BETTER' : 'SCORE · HIGHER IS BETTER'; patchBenchmark({testMode, ...(project.benchmark.metricHeading === previousDefault ? {metricHeading: testMode === 'synthetic' ? 'SCORE · HIGHER IS BETTER' : 'FRAMES PER SECOND · HIGHER IS BETTER'} : {})});}}><option value="games">Games · FPS</option><option value="synthetic">Synthetic tests · custom metrics</option></select></Field>
           <Field label="Game / benchmark" error={fieldError('game')}><input value={project.benchmark.game} maxLength={160} onChange={event => patchBenchmark({game: event.target.value})}/></Field>
           <Field label="Resolution" error={fieldError('resolution')}><input value={project.benchmark.resolution} maxLength={80} onChange={event => patchBenchmark({resolution: event.target.value})}/></Field>
           <Field label="Graphics settings" error={fieldError('settings')}><textarea value={project.benchmark.settings} maxLength={200} rows={2} onChange={event => patchBenchmark({settings: event.target.value})}/></Field>
+          <Field label="Metric heading"><input value={project.benchmark.metricHeading} maxLength={160} onChange={event => patchBenchmark({metricHeading: event.target.value})}/></Field>
           <Field label="Notes / source"><textarea value={project.benchmark.notes ?? ''} maxLength={500} rows={2} onChange={event => patchBenchmark({notes: event.target.value})}/></Field>
           <label className="checkbox"><input type="checkbox" checked={project.benchmark.illustrative} onChange={event => patchBenchmark({illustrative: event.target.checked})}/> Illustrative sample data</label>
         </section>
+        {project.benchmark.testMode === 'synthetic' && <SyntheticMetricsEditor benchmark={project.benchmark} onChange={patchBenchmark}/>}
         <GPUResultsEditor project={project} issues={issues} onChange={results => patchBenchmark({results})}/>
         <button className="text-button full" onClick={() => {if (window.confirm('Replace the current project with illustrative sample data? Export JSON first if you need a backup.')) {setProject(freshSample()); setAllowSave(true); setMessage('Sample loaded. All FPS values are illustrative.');}}}>↺ Reset to sample</button>
       </div></aside>
       <section className="preview-panel"><div className="preview-toolbar"><div><span className="live-dot"/> LIVE PREVIEW</div><span>{resolvedLayout(project).toUpperCase()} <span className="toolbar-divider">/</span> {dimensions.width} × {dimensions.height}</span></div>
         <div className={`preview-stage ${settings.aspectRatio === '9:16' ? 'portrait' : ''}`}><div className="canvas-corner top-left"/><div className="canvas-corner bottom-right"/><div className="chart-frame checkerboard" style={{aspectRatio: settings.aspectRatio.replace(':', '/')}}>
-          <Player ref={player} component={BenchmarkComposition} inputProps={{project}} durationInFrames={frames} compositionWidth={dimensions.width} compositionHeight={dimensions.height} fps={settings.fps} initialFrame={frames - 1} style={{width: '100%', height: '100%'}} controls={false} clickToPlay={false}/>
+          {!playing && <BenchmarkChart project={project} style={{display: 'block'}}/>}
+          <div style={{display: playing ? 'block' : 'none', width: '100%', height: '100%'}}>
+            <Player ref={player} component={BenchmarkComposition} inputProps={{project}} durationInFrames={frames} compositionWidth={dimensions.width} compositionHeight={dimensions.height} fps={settings.fps} initialFrame={frames - 1} style={{width: '100%', height: '100%'}} controls={false} clickToPlay={false}/>
+          </div>
         </div></div>
-        <div className="playback-bar"><button className="play-button" aria-label={playing ? 'Pause preview' : 'Restart animation preview'} onClick={togglePlay}>{playing ? 'Ⅱ' : '▶'}</button><div className="playback-info"><strong>{playing ? 'Playing composition' : 'Preview animation'}</strong><span>{settings.animation === 'none' ? 'Static composition' : `${settings.animation} entrance`} · {settings.durationSeconds.toFixed(1)}s</span></div><div className="timeline"><i className={playing ? 'playing' : ''} style={{animationDuration: `${settings.durationSeconds}s`}}/></div><span className="fps-badge">{settings.fps} FPS</span></div>
+        <div className="playback-bar"><button className="play-button" aria-label={playing ? 'Pause preview' : 'Restart animation preview'} onClick={togglePlay}>{playing ? 'Ⅱ' : '▶'}</button><div className="playback-info"><strong>{playing ? 'Playing composition' : 'Preview animation'}</strong><span>{settings.animation === 'none' ? 'Static composition' : `${settings.animation} entrance`} · {totalDurationSeconds(settings).toFixed(1)}s</span></div><div className="timeline"><i className={playing ? 'playing' : ''} style={{animationDuration: `${totalDurationSeconds(settings)}s`}}/></div><span className="fps-badge">{settings.fps} FPS</span></div>
         <div className="preview-footnote"><span>↗ Shared renderer · accurate zero-based scale</span><span>FIT TO VIEW</span></div>
         {project.benchmark.illustrative && <div className="sample-notice"><span>i</span><div><strong>Illustrative sample</strong><p>These values demonstrate the layout. Replace them with your own measurements before publishing.</p></div></div>}
         {(issues.length > 0 || notices.length > 0) && <div className="validation-panel" aria-live="polite">{issues.map((issue, i) => <p className="error" key={i}>{issue.path}: {issue.message}</p>)}{notices.map(notice => <p key={notice}>{notice}</p>)}</div>}
         <div className="workflow-note"><span>YOUR NEXT FRAME, READY.</span><p>Export with alpha. Drop above gameplay in DaVinci Resolve.</p></div>
       </section>
-      <aside className="settings-panel panel"><div className="panel-heading"><h2>Design & export</h2><span className="panel-icon">⚙</span></div><div className="panel-body"><ChartSettings settings={settings} onChange={patchSettings}/><ExportPanel project={project} invalid={issues.length > 0}/></div></aside>
+      <aside className="settings-panel panel"><div className="panel-heading"><h2>Design & export</h2><span className="panel-icon">⚙</span></div><div className="panel-body"><ChartSettings testMode={project.benchmark.testMode} settings={settings} onChange={patchSettings}/><ExportPanel onSettingsChange={patchSettings} project={project} invalid={issues.length > 0} onBackgroundChange={background => patchSettings({background})}/></div></aside>
     </main>
     <footer className="app-footer"><span><span className="live-dot"/> LOCAL FIRST · YOUR DATA STAYS ON THIS DEVICE</span><span>GPU BENCHMARK STUDIO <span className="toolbar-divider">/</span> BUILT FOR THE NEXT COMPARISON</span></footer>
   </div>;

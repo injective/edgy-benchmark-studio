@@ -13,7 +13,7 @@
     "test": "vitest run",
     "check:alpha": "node scripts/check-alpha.mjs",
     "render": "tsx scripts/render.ts",
-    "renderer": "tsx scripts/server.ts",
+    "renderer": "tsx watch --ignore ./exports/** --ignore ./dist/** scripts/server.ts",
     "studio": "remotion studio remotion/index.ts"
   },
   "dependencies": {

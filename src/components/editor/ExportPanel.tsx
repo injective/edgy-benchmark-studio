@@ -1,10 +1,11 @@
+import {Field} from './Fields';
 import {useEffect, useRef, useState} from 'react';
 import type {Project} from '../../models/project';
 import {downloadBlob, exportPNG} from '../../utils/export';
-import {exportFilename, outputDimensions} from '../../utils/chart';
+import {totalDurationSeconds, outputDimensions} from '../../utils/chart';
 
-export function ExportPanel({project, invalid}: {project: Project; invalid: boolean}) {
-  const [transparent, setTransparent] = useState(true);
+export function ExportPanel({project, invalid, onBackgroundChange, onSettingsChange}: {project: Project; invalid: boolean; onSettingsChange: (settings: Partial<Project['settings']>) => void; onBackgroundChange: (background: Project['settings']['background']) => void}) {
+  const transparent = project.settings.background === 'transparent';
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [job, setJob] = useState<{id: string; filename: string} | null>(null);
@@ -26,7 +27,7 @@ export function ExportPanel({project, invalid}: {project: Project; invalid: bool
       const response = await fetch('/api/renders', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(renderProject)});
       if (!response.ok) throw new Error(await response.text());
       const created: {id: string} = await response.json();
-      setMessage('Rendering ProRes 4444 with alpha…');
+      setMessage(project.settings.videoFormat === 'mov' ? 'Rendering ProRes 4444…' : 'Rendering MP4…');
       async function poll() {
         if (!alive.current) return;
         try {
@@ -47,13 +48,17 @@ export function ExportPanel({project, invalid}: {project: Project; invalid: bool
   }
   const dimensions = outputDimensions(project.settings);
   return <section className="export-panel"><div className="section-heading"><h2>Export graphics</h2><span className="alpha-badge">ALPHA</span></div>
-    <p className="hint">{dimensions.width} × {dimensions.height} · {project.settings.fps} fps · {project.settings.durationSeconds}s</p>
-    <label className="checkbox"><input type="checkbox" checked={transparent} onChange={event => setTransparent(event.target.checked)}/> Transparent background</label>
+    <p className="hint">{dimensions.width} × {dimensions.height} · {project.settings.fps} fps · {totalDurationSeconds(project.settings)}s</p>
+    <Field label="Video format"><select value={project.settings.videoFormat} disabled={busy} onChange={event => {const videoFormat = event.target.value as Project['settings']['videoFormat']; onSettingsChange({videoFormat, ...(videoFormat === 'mp4' && transparent ? {background: 'solid' as const} : {})});}}><option value="mov">MOV · ProRes 4444 · alpha</option><option value="mp4">MP4 · H.264 · GPU supported</option></select></Field>
+    <Field label="Render device"><select value={project.settings.renderDevice} disabled={busy} onChange={event => onSettingsChange({renderDevice: event.target.value as Project['settings']['renderDevice']})}><option value="auto">Auto · prefer GPU</option><option value="gpu">GPU</option><option value="cpu">CPU</option></select></Field>
+    <p className="hint">{project.settings.videoFormat === 'mov' ? 'MOV: GPU can assist frame graphics; ProRes encoding uses CPU on Windows.' : 'MP4: GPU encoding uses NVIDIA NVENC. Transparency is unavailable.'}</p>
+    <label className="checkbox"><input type="checkbox" disabled={busy || project.settings.videoFormat === 'mp4'} checked={transparent} onChange={event => onBackgroundChange(event.target.checked ? 'transparent' : 'solid')}/> Transparent background</label>
     <button className="primary full" disabled={busy || invalid} onClick={png}>↓ Export PNG</button>
-    <button className="secondary full" disabled={busy || invalid} onClick={mov}>Export MOV <span>ProRes 4444</span></button>
+    <button className="secondary full" disabled={busy || invalid || (project.settings.videoFormat === 'mp4' && transparent)} onClick={mov}>Export {project.settings.videoFormat.toUpperCase()} <span>{project.settings.videoFormat === 'mov' ? 'ProRes 4444' : 'H.264'}</span></button>
     <button className="text-button full" disabled={invalid} onClick={() => {const copy = structuredClone(project); if (transparent) copy.settings.background = 'transparent'; downloadBlob(new Blob([JSON.stringify(copy, null, 2)], {type: 'application/json'}), 'render-job.json');}}>Download CLI render job ↗</button>
     {busy && <progress aria-label="Export progress" value={progress} max={1}/>}
     <p className="export-message" role="status">{invalid ? 'Resolve validation errors before exporting.' : message}</p>
-    {job && <a className="download-link" href={`/api/renders/${job.id}/file`} download={exportFilename(project, 'mov')}>Download rendered MOV ↓</a>}
+    {job && <a className="download-link" href={`/api/renders/${job.id}/file`} download={job.filename}>Download rendered MOV ↓</a>}
   </section>;
 }
+

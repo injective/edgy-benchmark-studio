@@ -1,0 +1,139 @@
+/* Acme-inspired visual trial. Remove this file's import in main.tsx to revert. */
+:root {
+  color-scheme: light;
+  color: #191917;
+  background: #f4f0e7;
+  font-family: Helvetica, 'Helvetica Neue', Arial, sans-serif;
+  --accent: #20221c;
+  --muted: #68685d;
+  --line: #ccc9bc;
+  --panel: #f4f0e7;
+}
+button, input, select, textarea {border-radius: 0; color: #191917;}
+button {background: transparent; border-color: #a8a89b; padding: 11px 14px;}
+button:hover:not(:disabled) {background: #e3e1d5; border-color: #272920;}
+input, select, textarea {background: #faf8f2; border-color: #c5c5b8; padding: 11px;}
+input:hover, select:hover, textarea:hover {border-color: #7c8174;}
+input[type="range"] {background: transparent;}
+input[type="color"] {background: #faf8f2;}
+.app-header {height: 82px; padding: 0 32px; background: #f4f0e7; border-bottom-color: #25271f;}
+.brand {gap: 10px; font-size: 28px; letter-spacing: -1px;}
+.brand-light {font-family: inherit; color: #272920; font-size: 12px; font-weight: 700; letter-spacing: -.2px;}
+.brand-mark {transform: none; gap: 3px; width: 20px; height: 22px;}
+.brand-mark i {width: 4px;}
+.project-label {color: #5a6052; font-size: 9px; letter-spacing: 1px;}
+.version {border-radius: 0; border-color: #b4b7a7; color: #505942;}
+.header-actions {gap: 8px;}
+.header-actions button {font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; border-color: #25271f;}
+.save-indicator, .save-indicator.saved {color: #515d42;}
+.workspace-title {padding: 40px 32px 36px; align-items: center; gap: 24px;}
+.eyebrow {color: #545e4c; font-size: 10px; letter-spacing: 1.6px; margin-bottom: 12px;}
+h1 {font-family: inherit; text-transform: uppercase; font-size: clamp(42px, 5.2vw, 82px); line-height: 1.02; font-weight: 700; letter-spacing: -1.8px;}
+h1 span {display: inline-block; font-family: inherit; font-size: 12px; font-weight: 400; letter-spacing: 0; color: #69705e; vertical-align: top; margin-top: 6px;}
+.workspace-title > p {max-width: 180px; font-size: 17px; line-height: 1.4; letter-spacing: -.3px; color: #404535;}
+.workspace {grid-template-columns: 280px minmax(0,1fr) 270px; padding: 0 32px 36px; gap: 22px;}
+.panel {border: 0; border-top: 1px solid #25271f; border-radius: 0; background: transparent;}
+.panel-heading {height: 54px; padding: 0 2px; border-bottom-color: #b8bbaa;}
+.panel-heading h2, .section-heading h2 {font-family: inherit; font-weight: 700; text-transform: uppercase; letter-spacing: .3px;}
+.panel-heading h2 {font-size: 12px;}
+.panel-icon {color: #424b37;}
+.panel-body {padding: 20px 2px; max-height: calc(100vh - 355px); min-height: 400px; scrollbar-color: #a5ab97 transparent; scrollbar-gutter: stable;}
+.panel-body > section + section {border-top-color: #b8bbaa; padding-top: 24px; margin-top: 24px;}
+.section-heading {margin-bottom: 20px;}
+.section-heading h2 {font-size: 11px;}
+.section-heading h2 span {color: #66705a;}
+.unit {color: #66705a;}
+.field {gap: 8px; margin-bottom: 16px;}
+.field > span:first-child {font-size: 11px; color: #4d5544;}
+.checkbox {color: #4d5544; font-size: 11px;}
+.hint {color: #606957;}
+.gpu-card {border-radius: 0; padding: 14px 12px; border-color: #c2c7b5; background: #e8ebdf; margin-bottom: 14px;}
+.row-index, .vendor-label {font-family: inherit; color: #56614a;}
+.row-actions button {color: #4b5540;}
+.row-actions button:hover:not(:disabled) {background: #d2dac5;}
+.add-gpu {border-style: solid; border-color: #25271f; color: #25271f; text-transform: uppercase; letter-spacing: .6px; font-weight: 700;}
+.text-button {color: #556047;}
+.segmented {border-radius: 0; background: #e8e9df; border-color: #b9beac; padding: 3px;}
+.segmented button {color: #535d47; border-radius: 0;}
+.segmented button.selected {background: #30382a; color: #faf9f2;}
+.segmented button.selected:hover:not(:disabled) {background: #414c35;}
+.alpha-badge {background: #e1e6d8; color: #48583a; border-radius: 0;}
+.primary {background: #1d211a; border-color: #1d211a; color: #faf8ef; border-radius: 0; text-transform: uppercase; letter-spacing: .6px;}
+button.primary:hover:not(:disabled) {background: #414c35; border-color: #414c35;}
+.export-panel .secondary {border-color: #989f89;}
+.export-panel .secondary span, .export-message {color: #58634b;}
+.download-link {color: #324a22; text-decoration: underline;}
+.preview-panel {border-top: 1px solid #25271f;}
+.preview-toolbar {height: 54px; padding: 0 2px; color: #57634d; letter-spacing: .6px;}
+.preview-toolbar > div {color: #262f20; font-size: 10px; font-weight: 700;}
+.live-dot {background: #60724d;}
+.toolbar-divider {color: #8b947d;}
+.preview-stage {min-height: 360px; padding: 42px 22px; background: #a8c3c9; border: 0; border-radius: 0;}
+.chart-frame {box-shadow: 0 12px 24px #20383b20;}
+.canvas-corner {display: none;}
+.playback-bar {height: 82px; padding: 16px 20px; background: #d6e2df; border: 0; border-radius: 0; gap: 12px;}
+.play-button {background: #252d23; color: #fffdf3; border-color: #252d23; width: 38px; height: 38px;}
+.play-button:hover:not(:disabled) {background: #45533b; color: #fffdf3;}
+.playback-info strong {font-size: 12px;}
+.playback-info span {color: #586957; font-size: 10px;}
+.timeline {background: #b1c4b9;}
+.timeline i {background: #556e50;}
+.fps-badge {font-family: inherit; font-variant-numeric: tabular-nums; color: #3e563b;}
+.preview-footnote {color: #5a654d; font-size: 8px; margin-top: 14px; line-height: 1.5; gap: 12px;}
+.sample-notice {background: #e7e4cf; border: 0; border-radius: 0; padding: 18px; margin-top: 26px;}
+.sample-notice > span {font-family: inherit; color: #576044; border-color: #798364;}
+.sample-notice strong {font-size: 12px; color: #333f28;}
+.sample-notice p {color: #5b644d; font-size: 11px;}
+.validation-panel {background: #f1e3cc; border-radius: 0; border-color: #c1a47b; color: #5f4b2b;}
+.error, .field small {color: #a23625;}
+.invalid input, .invalid select, .invalid textarea {border-color: #b54b39;}
+.workflow-note {text-align: left; margin: 36px 0 16px; border-top: 1px solid #bbbfae; padding-top: 22px;}
+.workflow-note span {font-family: inherit; font-weight: 700; color: #343f2c; font-size: 27px; letter-spacing: -.3px;}
+.workflow-note p {color: #626c57; font-size: 11px; line-height: 1.6;}
+.app-footer {border-top-color: #25271f; padding: 22px 32px; color: #56614a; font-size: 8px; line-height: 1.6; gap: 20px;}
+.notice {background: #e1e7d6; border-color: #a7b293; border-radius: 0; color: #303e25; margin-left: 32px; margin-right: 32px;}
+@media (min-width: 1700px) {
+  .workspace {grid-template-columns: 320px minmax(0,1fr) 300px; gap: 32px; padding: 0 40px 40px;}
+  .workspace-title {padding: 48px 40px 42px;}
+  .preview-stage {min-height: 500px; padding: 48px 32px;}
+  .panel-body {max-height: calc(100vh - 370px);}
+}
+@media (max-width: 1200px) {
+  .workspace {grid-template-columns: 240px minmax(0,1fr) 240px; gap: 16px; padding: 0 24px 28px;}
+  .app-header {padding: 0 24px;}
+  .brand-light {font-size: 10px;}
+  .workspace-title {padding: 32px 24px;}
+  .preview-stage {min-height: 300px; padding: 32px 14px;}
+  .playback-bar {padding: 14px;}
+}
+@media (max-width: 1000px) {
+  .workspace {grid-template-columns: 260px minmax(0,1fr); gap: 24px;}
+  .panel-body {max-height: none; min-height: 0;}
+  .settings-panel .panel-body {padding-top: 22px;}
+  .preview-stage {min-height: 340px;}
+  .workspace-title > p {display: block;}
+  .brand {font-size: 24px;}
+  .app-header {gap: 12px;}
+}
+@media (max-width: 680px) {
+  .app-header {height: 72px; padding: 0 16px;}
+  .brand {font-size: 27px; gap: 7px;}
+  .header-actions {gap: 5px;}
+  .header-actions button {font-size: 8px; padding: 9px 7px; letter-spacing: 0;}
+  .workspace-title {padding: 30px 16px 26px;}
+  h1 {font-size: clamp(37px, 9vw, 58px); letter-spacing: -1px;}
+  h1 span {font-size: 9px; margin-left: 5px;}
+  .eyebrow {font-size: 8px; letter-spacing: 1.4px;}
+  .workspace-title > p {display: none;}
+  .workspace {display: block; padding: 0 16px 24px;}
+  .mobile-tabs {padding: 0 16px; gap: 0; margin-bottom: 24px;}
+  .mobile-tabs button {border-color: #b8bfaa; color: #536044; border-radius: 0; font-size: 11px;}
+  .mobile-tabs .selected {background: #293222; color: #fffdf2; border-color: #293222;}
+  .mobile-tabs button.selected:hover:not(:disabled) {background: #414c35; color: #fffdf2;}
+  .panel-body, .settings-panel .panel-body {padding: 22px 2px;}
+  .preview-stage {min-height: 280px; padding: 26px 12px;}
+  .playback-bar {gap: 12px; padding: 14px;}
+  .preview-footnote {font-size: 7px;}
+  .app-footer {padding: 20px 16px; font-size: 7px;}
+  .notice {margin-left: 16px; margin-right: 16px;}
+}

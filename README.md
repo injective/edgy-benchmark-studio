@@ -11,13 +11,13 @@ npm ci
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`. In a second terminal, start the optional local MOV renderer:
+Open `http://127.0.0.1:5173`. In a second terminal, start the optional local video renderer:
 
 ```powershell
 npm run renderer
 ```
 
-Keep both terminals open. The renderer listens only on `127.0.0.1:4174`. Vite proxies `/api` to it; use Vite's default port 5173. PNG export works without the renderer. On small screens, switch between Data, Preview and Settings using the tabs.
+Keep both terminals open. The renderer watches source changes and restarts automatically; finish an active export before editing application source. The renderer listens only on `127.0.0.1:4174`. Vite proxies `/api` to it; use Vite's default port 5173. PNG export works without the renderer. On small screens, switch between Data, Preview and Settings using the tabs.
 
 ```powershell
 npm test          # validation, math, layouts, editor interactions
@@ -28,13 +28,17 @@ npm run studio   # optional Remotion timeline/editor
 
 ## Create a graphic
 
-1. Enter the game, resolution and graphics settings. Add 1–12 GPUs; 2 or more make a comparison. New GPUs start with empty measurements.
-2. Enter Average FPS and optional 1% Low. Choose a status for failed launches, untested or unsupported cards. Existing measurements are retained when changing status, but excluded from chart bars and scale.
+1. Choose **Benchmark mode**: Games for FPS or Synthetic tests for custom scores. Enter the benchmark title; resolution and graphics settings may be empty. Add 1–12 GPUs; 2 or more make a comparison. New GPUs start with empty measurements.
+2. In Games, enter Average FPS and optional 1% Low. In Synthetic tests, configure 1–8 metric names and colors, then enter their values in each GPU card. Three metrics are provided initially. Switching modes preserves both sets of values. Choose a status for failed launches, untested or unsupported cards. Existing measurements are retained when changing status, but excluded from chart bars and scale.
 3. Choose a preset, metrics, sorting, colors and orientation. Arrow buttons edit manual order. Automatic layout selects Simple/Detailed for up to four GPUs and Ranking above four. Explicit presets control spacing while adapting to the row count.
-4. Review the preview, restart the animation, then export PNG or ProRes MOV. The preview rests on the final frame until played. Both exports use the same SVG chart; PNG always captures the final frame.
-5. Place the asset above gameplay in DaVinci Resolve. The transparent export option overrides the composition background for that export; untick it to retain the selected background.
+4. Review the live preview, restart the animation, then export PNG, ProRes MOV or H.264 MP4. Set an initial hold under **Motion → Start pause**; this adds to the configured duration. The paused preview displays the current finished chart; any edit stops playback and refreshes it. Both exports use the same SVG chart; PNG always captures the final frame.
+5. Place the asset above gameplay in DaVinci Resolve. The transparency checkbox changes the shared preview/export background. MP4 requires an opaque background; choose MOV for alpha.
 
-The sample label remains visible in exports until you clear **Illustrative sample data** after replacing the example measurements. No benchmark numbers are generated automatically.
+The **Notes / source** field controls the exported footer; clear it to hide the text. The illustrative-data checkbox shows a notice in the editor. No benchmark numbers are generated automatically.
+
+Enable **Show FPS difference (%)** (or score difference in synthetic mode) to append gains relative to the minimum valid value for each metric. Baseline values have no percentage suffix; comparisons from zero are omitted. **Show metric legend** controls the legend. **Metric heading** edits the right column heading.
+
+Select a chart font or use **Fonts by chart element** to override individual text groups. Embedded Helvetica faces travel with the SVG. Other system fonts must be installed on the rendering device. Legend text remains white.
 
 Valid edits autosave to browser localStorage after 350 ms. Invalid edits remain visible in the editor but do not overwrite the last valid saved project; fix errors before leaving the page. Storage failures are reported. If existing storage is corrupt, autosave pauses until you explicitly choose to save the current project. Export project JSON for a portable backup. Import validates the complete versioned project before replacing the editor. Reset to sample asks before replacing your current work.
 
@@ -48,10 +52,11 @@ Use **Export project** or **Download CLI render job** to save a versioned JSON d
 npm run render -- examples/sample-project.json png --transparent
 npm run render -- examples/sample-project.json mov --transparent
 npm run render -- examples/dense-overlay.json mov
+npm run render -- examples/sample-project.json mp4
 npm run render -- "C:\Users\you\Downloads\render-job.json" mov
 ```
 
-Files are written to the gitignored `exports/` directory with a timestamp and descriptive filename. MOV rendering uses ProRes **4444**, PNG intermediate frames and **yuva444p10le**; no audio track. Output supports landscape/portrait 1080p, 1440p and 4K. 4K ProRes files can be large; check available disk space. The HTTP renderer serializes jobs and reports progress, errors and a download link. Jobs continue if you close the editor; results remain in `exports/`. Status records are held in memory for the most recent 20 jobs.
+Files are written to the gitignored `exports/` directory with a timestamp and descriptive filename. MOV rendering uses ProRes **4444**, PNG intermediate frames and **yuva444p10le**; no audio track. Video color space is explicitly Rec.709. MP4 uses H.264; **Auto** prefers GPU encoding, **GPU** requires it for MP4, and **CPU** disables it. NVIDIA NVENC was tested on RTX 5080. ProRes encoding on Windows uses CPU even when GPU graphics rendering is selected. Output supports landscape/portrait 1080p, 1440p and 4K. 4K ProRes files can be large; check available disk space. The HTTP renderer serializes jobs and reports progress, errors and a download link. Jobs continue if you close the editor; results remain in `exports/`. Status records are held in memory for the most recent 20 jobs.
 
 Remotion downloads Chromium on first render (internet required); subsequent renders use the cached browser. Its platform package includes FFmpeg/FFprobe, so a separate system FFmpeg install is not necessary. If the browser download is blocked, install a compatible Chromium and set its executable in PowerShell before starting the renderer:
 
@@ -92,10 +97,11 @@ All direct dependencies are pinned and `package-lock.json` is committed with the
 
 ## Scope and limitations
 
-Implemented MVP: shared preview/still/video rendering, editing up to 12 GPUs, metrics, statuses, sorting/reordering, four presets, themes/colors, deterministic grow/slide/fade/none animation, PNG/MOV, JSON and local persistence. 1440p/4K are also available.
+Implemented: shared preview/still/video rendering, up to 12 GPUs, Games and Synthetic modes, custom metrics and legends, percentages, statuses, sorting/reordering, presets, fonts/colors, deterministic animation with initial hold, PNG/MOV/MP4, JSON and local persistence. 1440p/4K are also available. See [CHANGELOG.md](CHANGELOG.md) for recent changes.
 
 - Dense 10–12 GPU landscape charts show a readability warning. Use portrait or split metrics for phone audiences.
-- Long display labels are shortened with an ellipsis to preserve safe margins; full names remain in the project and accessible chart descriptions. Notes are displayed in the footer when illustrative mode is off.
+- Model names get an adaptive column and may be compressed when exceptionally long. Header text retains its natural proportions; exceptionally long titles can exceed the header area. Long source notes are shortened with an ellipsis.
+- Synthetic bars share a common score scale; percentage baselines are independent per metric. Dense combinations of models and metrics can reduce readability.
 - No CSV, multi-game collection/batch export, named custom presets, reusable catalogue, image/logo upload, exit animation, cloud sync or native packaging in this MVP.
 - A transparent PNG has no solid canvas background; partial opacity on low-FPS bars/grid lines is intentional. The browser preview uses a checkerboard only outside the exported SVG.
 - Render output is verified independently of Resolve; clean Windows 10 setup and direct Resolve 21 import need validation on the target machine.

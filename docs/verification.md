@@ -1,5 +1,14 @@
 # Verification record
 
+## 3 November 2026
+
+- `npm test`: 53 passing tests in 5 files, including synthetic-mode switching and data retention, custom legends, per-element fonts, live color updates, percentage baselines, optional fields and initial hold timing at 30/60 FPS.
+- `npm run build`: TypeScript and Vite pass. The main bundle includes the embedded Helvetica font collection and produces Vite's large-chunk warning.
+- Development export checks included a GPU-required NVENC MP4 on RTX 5080, Rec.709 metadata with exact decoded yellow/green/black samples, an embedded Helvetica Light PNG, percentage labels verified in a frame decoded from API-exported MP4, and a two-model synthetic PNG with three named metrics per model.
+- Generated media remain in ignored `exports/`; none are included in the source commit.
+
+## Original MVP verification
+
 Validated on the development host on 30 October 2026 (Europe/Kyiv), Node.js 24.14.1.
 
 - `npm run build`: strict TypeScript and Vite production build pass. Vite reports a large primary chunk due to the interactive player; PNG's server-side SVG serializer is loaded on demand.

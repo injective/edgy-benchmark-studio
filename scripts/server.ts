@@ -34,7 +34,7 @@ const server = createServer(async (request, response) => {
       if (jobs.size >= 20) jobs.delete(jobs.keys().next().value!);
       const job: Job = {id: randomUUID(), state: 'rendering', progress: 0}; jobs.set(job.id, job); busy = true;
       reply(202, {id: job.id});
-      void renderProject(project, 'mov', progress => {job.progress = progress;}).then(result => {Object.assign(job, result, {state: 'done'});}).catch(error => {job.state = 'failed'; job.error = `Render failed: ${error instanceof Error ? error.message : error}. Check Chromium download, disk space and Node.js. Try npm run render or use PNG export.`;}).finally(() => {busy = false;});
+      void renderProject(project, project.settings.videoFormat, progress => {job.progress = progress;}).then(result => {Object.assign(job, result, {state: 'done'});}).catch(error => {job.state = 'failed'; job.error = `Render failed: ${error instanceof Error ? error.message : error}. Check Chromium download, disk space and Node.js. Try npm run render or use PNG export.`;}).finally(() => {busy = false;});
       return;
     }
     const match = /^\/api\/renders\/([a-f0-9-]+)(\/file)?$/.exec(url.pathname);
@@ -43,7 +43,7 @@ const server = createServer(async (request, response) => {
       if (!job) {reply(404, {error: 'Render job not found.'}); return;}
       if (!match[2]) {const {outputLocation: _path, ...status} = job; reply(200, status); return;}
       if (job.state !== 'done' || !job.outputLocation) {reply(409, {error: 'Render is not complete.'}); return;}
-      response.writeHead(200, {'Content-Type': 'video/quicktime', 'Content-Disposition': `attachment; filename="${job.filename}"`});
+      response.writeHead(200, {'Content-Type': job.filename?.endsWith('.mp4') ? 'video/mp4' : 'video/quicktime', 'Content-Disposition': `attachment; filename="${job.filename}"`});
       const stream = createReadStream(job.outputLocation); stream.on('error', () => response.destroy()); stream.pipe(response); return;
     }
     reply(404, {error: 'Not found.'});

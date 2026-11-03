@@ -2,6 +2,17 @@ import type {ChartSettings, GPUResult, Project} from '../models/project';
 
 export const statusLabels: Record<GPUResult['status'], string> = {ok: 'Tested', failedToLaunch: 'Failed to launch', notTested: 'Not tested', unsupported: 'Unsupported'};
 export const isMeasured = (row: GPUResult) => row.status === 'ok' && row.avgFps !== null && Number.isFinite(row.avgFps) && row.avgFps >= 0;
+export function fpsComparisonSuffix(rows: GPUResult[], value: number, metric: 'avgFps' | 'low1Fps'): string {
+  const values = rows.filter(isMeasured).map(row => row[metric]).filter((fps): fps is number => fps != null && Number.isFinite(fps) && fps >= 0);
+  if (!values.length) return '';
+  const baseline = Math.min(...values);
+  // A percentage increase from zero is undefined; do not substitute a faster GPU.
+  if (baseline === 0 || !Number.isFinite(value) || value < baseline) return '';
+  if (value === baseline) return '';
+  const increase = (value / baseline - 1) * 100;
+  if (!Number.isFinite(increase)) return '';
+  return ` (+${Number(increase.toFixed(1))}%)`;
+}
 export function sortedResults(rows: GPUResult[], sort: ChartSettings['sort']) {
   if (sort === 'manual') return [...rows];
   return [...rows].sort((a, b) => {
@@ -16,6 +27,8 @@ export function scaleMaximum(rows: GPUResult[], both: boolean) {
   const rounded = Math.ceil(maximum / step / 0.25) * 0.25 * step;
   return Number.isFinite(rounded) ? rounded : maximum;
 }
+export function totalDurationSeconds(settings: ChartSettings) {return settings.startPauseSeconds + settings.durationSeconds;}
+export function compositionFrames(settings: ChartSettings) {return Math.round(totalDurationSeconds(settings) * settings.fps);}
 export function outputDimensions(settings: ChartSettings) {
   const height = Number(settings.outputSize);
   const width = height * 16 / 9;
@@ -34,5 +47,5 @@ export function animationProgress(frame: number, fps: number, duration: number, 
 }
 export function exportFilename(project: Project, extension: string) {
   const slug = (value: string) => value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'benchmark';
-  return `${slug(project.benchmark.game).slice(0, 40)}_${project.benchmark.results.map(row => slug(row.name)).join('-vs-').slice(0, 56)}_${slug(project.benchmark.resolution).slice(0, 16)}_${slug(project.benchmark.settings).slice(0, 24)}_${project.settings.metrics === 'both' ? 'avg-1low' : 'avg'}_${project.settings.aspectRatio.replace(':', 'x')}.${extension}`;
+  return `${slug(project.benchmark.game).slice(0, 40)}_${project.benchmark.results.map(row => slug(row.name)).join('-vs-').slice(0, 56)}_${slug(project.benchmark.resolution).slice(0, 16)}_${slug(project.benchmark.settings).slice(0, 24)}_${project.benchmark.testMode === 'synthetic' ? 'synthetic' : project.settings.metrics === 'both' ? 'avg-1low' : 'avg'}_${project.settings.aspectRatio.replace(':', 'x')}.${extension}`;
 }
