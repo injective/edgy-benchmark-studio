@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -6,16 +6,81 @@ import { freshSample } from '../../../src/data/sample';
 import { DatabaseService } from '../database/database.service';
 import * as schema from '../database/schema';
 import { LibraryService } from './library.service';
+import { ConclusionsService } from './conclusions.service';
 
 let postgres: PGlite;
 let service: LibraryService;
+let conclusions: ConclusionsService;
 
 beforeEach(async () => {
   // PGlite runs real PostgreSQL locally for tests; it never contacts Neon.
   postgres = new PGlite();
-  await postgres.exec(readFileSync('backend/migrations/0000_handy_shape.sql', 'utf8'));
+  for (const file of readdirSync('backend/migrations')
+    .filter((file) => file.endsWith('.sql'))
+    .sort()) {
+    await postgres.exec(readFileSync(`backend/migrations/${file}`, 'utf8'));
+  }
   const db = drizzle(postgres, { schema });
   service = new LibraryService({ db, configured: true } as unknown as DatabaseService);
+  conclusions = new ConclusionsService({ db, configured: true } as unknown as DatabaseService);
+});
+
+describe('conclusion groups', () => {
+  it('stores ordered references to exact versions, includes them in backups and checks update revisions', async () => {
+    const video = await service.createVideoProject({ name: 'Summary video' });
+    const project = freshSample();
+    const first = await service.saveTest({ videoProjectId: video.id, name: 'Game v1', project });
+    project.benchmark.results[0].avgFps = 500;
+    const second = await service.saveTest({ videoProjectId: video.id, name: 'Game v2', project });
+    const input = {
+      videoProjectId: video.id,
+      name: 'All games',
+      rowsPerSlide: 4,
+      showComparison: true,
+      items: [
+        { savedTestId: second.id, metricKey: 'low1Fps' },
+        { savedTestId: first.id, metricKey: 'avgFps' },
+      ],
+    };
+    const saved = await conclusions.save(input);
+    const group = await conclusions.get(saved.id);
+    expect(group.items.map((item) => item.savedTestId)).toEqual([second.id, first.id]);
+    expect(group.items[1].test.snapshot.benchmark.results[0].avgFps).not.toBe(500);
+    await conclusions.save(
+      { ...input, name: 'Updated', items: input.items.slice(1) },
+      saved.id,
+      group.revision,
+    );
+    await expect(conclusions.save(input, saved.id, group.revision)).rejects.toThrow(
+      'changed elsewhere',
+    );
+    expect((await conclusions.get(saved.id)).items).toHaveLength(1);
+    const backup = await service.exportVideoProject(video.id);
+    expect(backup.formatVersion).toBe(2);
+    expect(backup.groups).toHaveLength(1);
+    expect(backup.groupItems[0].savedTestId).toBe(first.id);
+    expect((await conclusions.list(video.id))[0].name).toBe('Updated');
+  });
+
+  it('rejects cross-project references, duplicate versions and unavailable metrics', async () => {
+    const video = await service.createVideoProject({ name: 'One' });
+    const other = await service.createVideoProject({ name: 'Two' });
+    const test = await service.saveTest({
+      videoProjectId: video.id,
+      name: 'Game',
+      project: freshSample(),
+    });
+    const item = { savedTestId: test.id, metricKey: 'avgFps' };
+    const input = { videoProjectId: video.id, name: 'Group', rowsPerSlide: 3, items: [item] };
+    await expect(conclusions.save({ ...input, videoProjectId: other.id })).rejects.toThrow(
+      'belong to this video',
+    );
+    await expect(conclusions.save({ ...input, items: [item, item] })).rejects.toThrow('only once');
+    await expect(
+      conclusions.save({ ...input, items: [{ ...item, metricKey: 'missing' }] }),
+    ).rejects.toThrow('unavailable');
+    expect(await conclusions.list(video.id)).toEqual([]);
+  });
 });
 
 afterEach(async () => {

@@ -1,9 +1,14 @@
 import type { Project } from '../models/project';
 import type { SavedTest, SavedTestSummary, VideoProjectSummary } from '../models/library';
+import type {
+  ConclusionGroup,
+  ConclusionGroupInput,
+  ConclusionGroupSummary,
+} from '../models/conclusions';
 
-async function request<T>(path: string, body?: unknown): Promise<T> {
+async function request<T>(path: string, body?: unknown, method?: 'PUT'): Promise<T> {
   const response = await fetch(`/api/library${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
+    method: method ?? (body === undefined ? 'GET' : 'POST'),
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -32,4 +37,17 @@ export const libraryApi = {
       project,
     }),
   backup: (id: string) => request<unknown>(`/video-projects/${encodeURIComponent(id)}/backup`),
+  groups: (videoProjectId: string) =>
+    request<ConclusionGroupSummary[]>(
+      `/conclusion-groups?videoProjectId=${encodeURIComponent(videoProjectId)}`,
+    ),
+  group: (id: string) => request<ConclusionGroup>(`/conclusion-groups/${encodeURIComponent(id)}`),
+  saveGroup: (input: ConclusionGroupInput, existing?: { id: string; revision: number }) =>
+    existing
+      ? request<{ id: string }>(
+          `/conclusion-groups/${encodeURIComponent(existing.id)}`,
+          { ...input, revision: existing.revision },
+          'PUT',
+        )
+      : request<{ id: string }>('/conclusion-groups', input),
 };

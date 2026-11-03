@@ -1,5 +1,12 @@
 # Changelog
 
+## Conclusion groups and slides — 2026-11-03
+
+- Added named cloud conclusion groups with ordered references to exact saved test versions and a selectable game/synthetic metric for each row.
+- Added Conclusions & slides workspace, automatic pagination, optional percentage comparisons, consistent per-model colors, white legends and 1920 × 1080 PNG slide export using the same SVG as the preview.
+- Added group revision checks, same-video/metric validation and group data in format-v2 video-project backups. Existing saved measurements remain unchanged.
+- Added and tested an additive migration on a temporary Neon branch before applying it to production. Added backend/UI/layout tests and real cloud checks for group create/read/update, stale revisions and backups.
+
 ## Cloud library — 2026-11-03
 
 - Added a local NestJS API with PostgreSQL/Drizzle persistence, Neon environment configuration, versioned SQL migrations and sanitized connection errors.

@@ -9,6 +9,8 @@ import {
   savedTests,
   testResults,
   videoProjects,
+  conclusionGroups,
+  conclusionGroupItems,
 } from '../database/schema.js';
 
 function validate<T>(schema: z.ZodType<T>, input: unknown): T {
@@ -48,7 +50,7 @@ export class LibraryService {
 
   async listTests(videoProjectId: string) {
     validate(z.uuid(), videoProjectId);
-    return this.database.db
+    const tests = await this.database.db
       .select({
         id: savedTests.id,
         videoProjectId: savedTests.videoProjectId,
@@ -58,10 +60,23 @@ export class LibraryService {
         resolution: savedTests.resolution,
         graphicsSettings: savedTests.graphicsSettings,
         createdAt: savedTests.createdAt,
+        syntheticMetrics: sql<
+          Array<{ id: string; label: string }>
+        >`${savedTests.snapshot}->'benchmark'->'syntheticMetrics'`,
       })
       .from(savedTests)
       .where(eq(savedTests.videoProjectId, videoProjectId))
       .orderBy(desc(savedTests.createdAt));
+    return tests.map(({ syntheticMetrics, ...test }) => ({
+      ...test,
+      metricOptions:
+        test.testMode === 'synthetic'
+          ? syntheticMetrics.map((metric) => ({ key: metric.id, label: metric.label }))
+          : [
+              { key: 'avgFps', label: 'Average FPS' },
+              { key: 'low1Fps', label: '1% Low FPS' },
+            ],
+    }));
   }
 
   async getTest(id: string) {
@@ -199,7 +214,28 @@ export class LibraryService {
         .select()
         .from(savedTests)
         .where(eq(savedTests.videoProjectId, id));
-      return { formatVersion: 1, exportedAt: new Date().toISOString(), videoProject, tests };
+      const groups = await transaction
+        .select()
+        .from(conclusionGroups)
+        .where(eq(conclusionGroups.videoProjectId, id));
+      const groupItems = await transaction
+        .select({
+          groupId: conclusionGroupItems.groupId,
+          savedTestId: conclusionGroupItems.savedTestId,
+          metricKey: conclusionGroupItems.metricKey,
+          position: conclusionGroupItems.position,
+        })
+        .from(conclusionGroupItems)
+        .innerJoin(conclusionGroups, eq(conclusionGroupItems.groupId, conclusionGroups.id))
+        .where(eq(conclusionGroups.videoProjectId, id));
+      return {
+        formatVersion: 2,
+        exportedAt: new Date().toISOString(),
+        videoProject,
+        tests,
+        groups,
+        groupItems,
+      };
     });
   }
 }

@@ -12,6 +12,16 @@ The library API runs locally on port 4175. Vite forwards `/api/library` to it an
 
 Neon CLI setup is also supported: `neon deploy` writes `.env.local`; the backend reads it before `.env` and accepts `DATABASE_URL_UNPOOLED` for migrations. This checkout has already been connected and migrated. With Vite and the library API running, `npm run check:cloud` verifies real cloud writes and cleans up its own temporary test data.
 
+## Conclusions and slides
+
+Open **Conclusions & slides**, choose a video project and select the exact saved test versions to include. Name the group, choose a metric for each test, arrange the order and set **Tests per slide**. Save the group in Neon to preview it, then use **Export slide PNG** to export each page as a 1920 × 1080 image for your video editor.
+
+Groups support up to 100 test versions and 12 distinct model names. A test version can appear once per group; choose the intended version of each game to avoid repeats. The requested 1–8 tests per slide is reduced automatically when more models need vertical space. Bars are scaled **within each test**; FPS and synthetic scores are labeled individually and never averaged together. Optional percentages compare against the lowest valid measurement in that row; zero baselines omit percentages. Model names are matched without case/extra whitespace, and colors follow the first selected appearance of a model. The base font comes from the first selected chart.
+
+Group edits are saved explicitly, with a revision check that prevents overwriting another tab's changes. Saved test snapshots are immutable, so later editor changes cannot alter an existing group's measurements. Video-project backups include groups and their ordered references (format version 2). This first summary export is static PNG; group video animation and combined performance averages are not included.
+
+After pulling this update on another computer, run `npm run db:migrate` before opening groups. The second migration adds only group tables and does not rewrite existing test results.
+
 ## Run on Windows
 
 Use **Node.js 24 LTS** (tested with 24.14.1) and npm. From PowerShell in this repository:

@@ -1,16 +1,18 @@
-import { deepStrictEqual, strictEqual } from 'node:assert';
+import { deepStrictEqual, strictEqual, rejects } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { migrationDatabaseUrl } from '../backend/src/config/environment';
 import { freshSample } from '../src/data/sample';
 import type { SavedTest, SavedTestSummary, VideoProjectSummary } from '../src/models/library';
+import type { ConclusionGroup } from '../src/models/conclusions';
+import { conclusionSlides } from '../src/utils/conclusions';
 
 // Exercise the same Vite proxy and NestJS endpoints used by the browser.
 const apiUrl = 'http://127.0.0.1:5173/api/library';
 
-async function request<T>(path: string, body?: unknown): Promise<T> {
+async function request<T>(path: string, body?: unknown, method?: 'PUT'): Promise<T> {
   const response = await fetch(`${apiUrl}${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
+    method: method ?? (body === undefined ? 'GET' : 'POST'),
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(30_000),
@@ -105,8 +107,55 @@ async function main(): Promise<void> {
 
     const versions = await request<SavedTestSummary[]>(`/tests?videoProjectId=${videoId}`);
     strictEqual(versions.length, 3);
-    const backup = await request<{ tests: SavedTest[] }>(`/video-projects/${videoId}/backup`);
+    strictEqual(
+      versions.find((test) => test.id === synthetic.id)?.metricOptions?.[0].label,
+      'Graphics score',
+    );
+
+    const groupInput = {
+      videoProjectId: videoId,
+      name: 'Temporary conclusions',
+      rowsPerSlide: 1,
+      showComparison: true,
+      items: [
+        { savedTestId: first.id, metricKey: 'avgFps' },
+        { savedTestId: synthetic.id, metricKey: 'test-2' },
+      ],
+    };
+    const savedGroup = await request<{ id: string }>('/conclusion-groups', groupInput);
+    const group = await request<ConclusionGroup>(`/conclusion-groups/${savedGroup.id}`);
+    strictEqual(group.items[0].savedTestId, first.id);
+    deepStrictEqual(group.items[0].test.snapshot, restored.snapshot);
+    strictEqual(group.items[1].metricKey, 'test-2');
+    strictEqual(conclusionSlides(group).pages.length, 2);
+    await request(
+      `/conclusion-groups/${group.id}`,
+      { ...groupInput, revision: group.revision, name: 'Updated conclusions' },
+      'PUT',
+    );
+    await rejects(
+      () =>
+        request(
+          `/conclusion-groups/${group.id}`,
+          { ...groupInput, revision: group.revision },
+          'PUT',
+        ),
+      /409/,
+    );
+    const groups = await request<Array<{ name: string }>>(
+      `/conclusion-groups?videoProjectId=${videoId}`,
+    );
+    strictEqual(groups[0].name, 'Updated conclusions');
+    console.log(
+      'PASS: conclusion groups preserve selected versions, metrics, slide order and concurrent-edit protection.',
+    );
+
+    const backup = await request<{ tests: SavedTest[]; groups: unknown[]; groupItems: unknown[] }>(
+      `/video-projects/${videoId}/backup`,
+    );
     strictEqual(backup.tests.length, 3);
+    strictEqual(backup.groups.length, 1);
+    strictEqual(backup.groupItems.length, 2);
     deepStrictEqual(backup.tests.find((test) => test.id === synthetic.id)?.snapshot, project);
     console.log('PASS: version listing and full video-project backup.');
   } finally {
@@ -121,6 +170,13 @@ async function main(): Promise<void> {
             [videoId, videoName],
           );
           strictEqual(owned.rowCount, 1);
+          await client.query(
+            'DELETE FROM conclusion_group_items WHERE group_id IN (SELECT id FROM conclusion_groups WHERE video_project_id = $1)',
+            [videoId],
+          );
+          await client.query('DELETE FROM conclusion_groups WHERE video_project_id = $1', [
+            videoId,
+          ]);
           await client.query(
             `
             DELETE FROM result_metrics WHERE result_id IN (

@@ -1,5 +1,13 @@
 # Verification record
 
+## Conclusion groups — 3 November 2026
+
+- `npm test`: 69 passing tests across 9 files, including exact-version references, metric validation, cross-project rejection, duplicate prevention, stale-revision protection, backup inclusion, per-row percentages, missing values, pagination and summary UI save/open flows.
+- `npm run build` and `npm run backend:build` pass. The existing embedded-font large-bundle warning remains.
+- Migration 0001 adds two tables only. Applied successfully to the temporary `codex-conclusion-groups` Neon branch, then to production. The local production connection and existing test data were preserved.
+- `npm run check:cloud` passes all checks against the running Vite → NestJS → Neon pipeline, now including conclusion group create/read/update, slide order, chosen metrics, version pinning, stale-revision rejection and format-v2 backups. Temporary test data are cleaned up.
+- Browser verification opened an illustrative seven-test group as three slides. Exported the first slide through the real UI; decoded PNG dimensions are 1920 × 1080 (170,486 bytes). Inspected labels, white legends, per-model colors and percentage suffixes. The illustrative dataset was removed afterward; the exported example remains in ignored `exports/`.
+
 ## Cloud library — 3 November 2026
 
 - `npm test`: 61 passing tests across 7 files. New integration tests apply the SQL migration in PGlite and verify separate device measurements, game/synthetic metrics, complete snapshots, immutable versions, query filters, backups and transaction rollback on a simulated metric-write failure.

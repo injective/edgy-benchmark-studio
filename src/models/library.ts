@@ -25,6 +25,7 @@ export interface SavedTestSummary {
   benchmarkName: string;
   resolution: string;
   graphicsSettings: string;
+  metricOptions?: Array<{ key: string; label: string }>;
   createdAt: string;
 }
 

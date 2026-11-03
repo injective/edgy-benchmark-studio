@@ -1,9 +1,11 @@
 import {
   doublePrecision,
+  boolean,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -83,4 +85,36 @@ export const resultMetrics = pgTable(
     value: doublePrecision('value'),
   },
   (table) => [index('result_metrics_result_index').on(table.resultId)],
+);
+
+export const conclusionGroups = pgTable(
+  'conclusion_groups',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    videoProjectId: uuid('video_project_id')
+      .notNull()
+      .references(() => videoProjects.id),
+    name: text('name').notNull(),
+    rowsPerSlide: integer('rows_per_slide').notNull(),
+    showComparison: boolean('show_comparison').default(false).notNull(),
+    revision: integer('revision').default(1).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('conclusion_groups_video_index').on(table.videoProjectId)],
+);
+
+export const conclusionGroupItems = pgTable(
+  'conclusion_group_items',
+  {
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => conclusionGroups.id),
+    savedTestId: uuid('saved_test_id')
+      .notNull()
+      .references(() => savedTests.id),
+    metricKey: text('metric_key').notNull(),
+    position: integer('position').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.groupId, table.savedTestId] })],
 );
