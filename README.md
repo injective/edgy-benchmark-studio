@@ -1,6 +1,16 @@
 # GPU Benchmark Studio
 
-A local GPU benchmark graphics editor built with React 19, TypeScript, Vite, Zod and Remotion. English UI. No accounts or hosted backend. All example FPS values are **illustrative, not actual measurements**.
+A GPU benchmark graphics editor built with React 19, TypeScript, Vite, Zod and Remotion, with an optional NestJS + PostgreSQL cloud test library. English UI. All example FPS values are **illustrative, not actual measurements**.
+
+## Cloud test library
+
+See [Neon setup](docs/neon-setup.md) for the step-by-step Ukrainian guide and [backend guide](docs/backend-guide.md) for the code structure, API and database model.
+
+Create a Neon Free project, copy `.env.example` to `.env`, fill in the pooled and direct database URLs, then run `npm run db:migrate` and `npm run backend`. Expand **Cloud test library** in the editor to create video projects, save immutable test versions and reopen their complete chart settings. Each card and metric is also stored separately for future summary slides. **Download video project backup** exports all versions as JSON. Local browser autosave continues independently; saving to Neon is explicit.
+
+The library API runs locally on port 4175. Vite forwards `/api/library` to it and other `/api` routes to the renderer. This single-user API requires authentication before any public deployment. No Neon credentials are included in browser code.
+
+Neon CLI setup is also supported: `neon deploy` writes `.env.local`; the backend reads it before `.env` and accepts `DATABASE_URL_UNPOOLED` for migrations. This checkout has already been connected and migrated. With Vite and the library API running, `npm run check:cloud` verifies real cloud writes and cleans up its own temporary test data.
 
 ## Run on Windows
 

@@ -3,6 +3,10 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {App} from './App';
 
+vi.mock('../state/library-api', () => ({
+  libraryApi: {status: async () => ({configured: false, ready: false})},
+}));
+
 vi.mock('@remotion/player', async () => {
   const {forwardRef, useImperativeHandle} = await import('react');
   return {Player: forwardRef(function MockPlayer(_, ref) {

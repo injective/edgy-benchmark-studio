@@ -1,5 +1,17 @@
 # Verification record
 
+## Cloud library — 3 November 2026
+
+- `npm test`: 61 passing tests across 7 files. New integration tests apply the SQL migration in PGlite and verify separate device measurements, game/synthetic metrics, complete snapshots, immutable versions, query filters, backups and transaction rollback on a simulated metric-write failure.
+- UI tests cover saving the entire editor, restoring original fonts/colors, missing Neon configuration, reconnecting, invalid inputs and failed saves.
+- `npm run backend:build` and `npm run build` pass. The existing embedded-font bundle warning remains.
+- Started the compiled NestJS server. Without credentials, `/api/library/status` returns `{ configured: false, ready: false }`; foreign origins return 403 and malformed saves return 400.
+- Browser check: the Cloud test library expands in the existing editor, displays the missing-configuration instructions and reconnect button, and leaves the chart preview intact.
+- Initial checks did not have credentials. Subsequently connected the owner's Neon project `still-wildflower-99324815`, branch `production`, with the CLI. The deployment plan required no service changes; deploy pulled the server-only variables into ignored `.env.local`.
+- `npm run db:migrate`: `Database migrations applied successfully.`
+- `npm run check:cloud`: all six checks pass through the running Vite proxy and NestJS API against Neon: readiness, game snapshot round-trip, immutable versions, per-card/synthetic metrics and numeric precision, full backup, and scoped temporary-data cleanup. Existing user results were not modified.
+- PostgreSQL emits a driver warning about future TLS mode semantics; the current connection verifies certificates and the checks succeed. No credentials were printed or committed.
+
 ## 3 November 2026
 
 - `npm test`: 53 passing tests in 5 files, including synthetic-mode switching and data retention, custom legends, per-element fonts, live color updates, percentage baselines, optional fields and initial hold timing at 30/60 FPS.

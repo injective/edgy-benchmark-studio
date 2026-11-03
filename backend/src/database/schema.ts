@@ -1,0 +1,86 @@
+import {
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import type { Project } from '../../../src/models/project.js';
+
+export const videoProjects = pgTable('video_projects', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// A saved test is an immutable version. The snapshot restores the complete editor.
+export const savedTests = pgTable(
+  'saved_tests',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    videoProjectId: uuid('video_project_id')
+      .notNull()
+      .references(() => videoProjects.id),
+    name: text('name').notNull(),
+    testMode: text('test_mode').notNull(),
+    benchmarkName: text('benchmark_name').notNull(),
+    resolution: text('resolution').notNull(),
+    graphicsSettings: text('graphics_settings').notNull(),
+    snapshot: jsonb('snapshot').$type<Project>().notNull(),
+    appVersion: text('app_version').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('saved_tests_video_index').on(table.videoProjectId, table.createdAt)],
+);
+
+export const devices = pgTable(
+  'devices',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    name: text('name').notNull(),
+    normalizedName: text('normalized_name').notNull(),
+  },
+  (table) => [uniqueIndex('devices_name_unique').on(table.normalizedName)],
+);
+
+// One row per card, even when the chart contains several cards.
+export const testResults = pgTable(
+  'test_results',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    savedTestId: uuid('saved_test_id')
+      .notNull()
+      .references(() => savedTests.id),
+    deviceId: uuid('device_id')
+      .notNull()
+      .references(() => devices.id),
+    deviceName: text('device_name').notNull(),
+    vendor: text('vendor'),
+    status: text('status').notNull(),
+    position: integer('position').notNull(),
+    notes: text('notes'),
+  },
+  (table) => [
+    index('test_results_device_index').on(table.deviceId),
+    index('test_results_test_index').on(table.savedTestId),
+  ],
+);
+
+export const resultMetrics = pgTable(
+  'result_metrics',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    resultId: uuid('result_id')
+      .notNull()
+      .references(() => testResults.id),
+    key: text('key').notNull(),
+    label: text('label').notNull(),
+    unit: text('unit').notNull(),
+    value: doublePrecision('value'),
+  },
+  (table) => [index('result_metrics_result_index').on(table.resultId)],
+);

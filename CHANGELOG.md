@@ -1,5 +1,14 @@
 # Changelog
 
+## Cloud library — 2026-11-03
+
+- Added a local NestJS API with PostgreSQL/Drizzle persistence, Neon environment configuration, versioned SQL migrations and sanitized connection errors.
+- Added video projects and immutable saved test versions. Each snapshot restores the complete chart configuration; individual device results and game/synthetic metrics are independently queryable with separate resolution and graphics-settings fields.
+- Added the Cloud test library editor panel for creating video projects, saving/opening versions, searching saved tests and downloading a complete video-project JSON backup.
+- Preserved local autosave and local GPU rendering. Cloud saves are explicit; summary-slide generation is a later feature.
+- Added readable formatting, a Ukrainian Neon setup guide and a backend learning guide. Added PostgreSQL integration tests and library UI tests.
+- Connected the created Neon project through CLI-managed `neon.ts` / ignored `.neon` context, with `.env.local` support and both direct-connection variable names. Applied migrations and verified real cloud save/restore with a reusable, self-cleaning `check:cloud` script.
+
 ## 2026-11-03
 
 ### Added

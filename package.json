@@ -14,31 +14,55 @@
     "check:alpha": "node scripts/check-alpha.mjs",
     "render": "tsx scripts/render.ts",
     "renderer": "tsx watch --ignore ./exports/** --ignore ./dist/** scripts/server.ts",
-    "studio": "remotion studio remotion/index.ts"
+    "studio": "remotion studio remotion/index.ts",
+    "backend:build": "tsc -p backend/tsconfig.json",
+    "backend": "npm run backend:build && node backend/dist/backend/src/main.js",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "npm run backend:build && node backend/dist/backend/src/database/migrate.js",
+    "format:library": "prettier --write backend/src src/models/library.ts src/models/project.ts src/state/library-api.ts src/components/editor/TestLibrary* src/components/editor/test-library.css src/app/App.tsx vite.config.ts drizzle.config.ts",
+    "check:cloud": "tsx scripts/check-cloud-library.ts"
   },
   "dependencies": {
+    "@neon/config": "^1.10.0",
+    "@neon/env": "^1.6.8",
+    "@nestjs/common": "^12.3.2",
+    "@nestjs/core": "^12.3.2",
+    "@nestjs/platform-express": "^12.3.2",
+    "@remotion/player": "4.0.539",
+    "dotenv": "^18.0.9",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "zod": "4.6.7",
+    "reflect-metadata": "^0.2.2",
     "remotion": "4.0.539",
-    "@remotion/player": "4.0.539"
+    "rxjs": "^7.8.2",
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.15",
     "@remotion/bundler": "4.0.539",
-    "@remotion/renderer": "4.0.539",
     "@remotion/cli": "4.0.539",
+    "@remotion/renderer": "4.0.539",
+    "@testing-library/react": "16.3.3",
+    "@types/express": "^5.0.6",
     "@types/node": "26.6.6",
+    "@types/pg": "^8.23.1",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.2",
+    "drizzle-kit": "^0.31.11",
+    "jsdom": "26.1.0",
+    "prettier": "^3.9.10",
+    "tsx": "4.23.15",
     "typescript": "7.0.2",
     "vite": "8.3.5",
-    "vitest": "5.0.5",
-    "tsx": "4.23.15",
-    "@testing-library/react": "16.3.3",
-    "jsdom": "26.1.0"
+    "vitest": "5.0.5"
   },
   "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    },
     "zod": "$zod"
   }
 }

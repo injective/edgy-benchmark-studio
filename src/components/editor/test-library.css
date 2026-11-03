@@ -1,0 +1,37 @@
+.test-library summary {
+  cursor: pointer;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.test-library .field,
+.test-library button.full {
+  margin-top: 12px;
+}
+
+.library-message {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.library-tests {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.library-tests li {
+  display: grid;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid currentColor;
+  overflow-wrap: anywhere;
+}
+
+.library-tests span,
+.library-tests time {
+  font-size: 0.8rem;
+}
