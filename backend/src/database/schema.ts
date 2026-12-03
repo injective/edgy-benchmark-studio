@@ -12,6 +12,31 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import type { Project } from '../../../src/models/project.js';
+import type { PcConfig } from '../../../src/models/pc-config.js';
+import type {
+  PcHardware,
+  PcVisual,
+  PcLibraryKind,
+} from '../../../src/models/pc-preset-libraries.js';
+
+export const pcPresetLibraries = pgTable('pc_preset_libraries', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  kind: text('kind').$type<PcLibraryKind>().notNull(),
+  name: text('name').notNull(),
+  document: jsonb('document').$type<PcHardware | PcVisual>().notNull(),
+  revision: integer('revision').default(1).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const pcPresets = pgTable('pc_presets', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull(),
+  document: jsonb('document').$type<PcConfig>().notNull(),
+  revision: integer('revision').default(1).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
 
 export const videoProjects = pgTable('video_projects', {
   id: uuid('id').defaultRandom().primaryKey(),

@@ -9,6 +9,7 @@ import { ExportPanel } from '../components/editor/ExportPanel';
 import { Field } from '../components/editor/Fields';
 import { TestLibrary } from '../components/editor/TestLibrary';
 import { ConclusionsWorkspace } from '../components/conclusions/ConclusionsWorkspace';
+import { PcConfigurationWorkspace } from '../components/pc/PcConfigurationWorkspace';
 import { parseProject, validationIssues, warnings, type Project } from '../models/project';
 import { freshSample } from '../data/sample';
 import { loadProject, saveProject } from '../state/persistence';
@@ -20,6 +21,15 @@ import {
 } from '../utils/chart';
 import { exportJSON } from '../utils/export';
 
+type Workspace = 'editor' | 'conclusions' | 'pc';
+function workspaceFromPath(): Workspace {
+  return window.location.pathname.replace(/\/$/, '') === '/pc-config'
+    ? 'pc'
+    : window.location.pathname.replace(/\/$/, '') === '/conclusions'
+      ? 'conclusions'
+      : 'editor';
+}
+
 export function App() {
   const [initial] = useState(loadProject);
   const [project, setProject] = useState<Project>(initial.project);
@@ -28,8 +38,11 @@ export function App() {
   const [allowSave, setAllowSave] = useState(!initial.message);
   const [playing, setPlaying] = useState(false);
   const [tab, setTab] = useState('data');
-  const [workspace, setWorkspace] = useState<'editor' | 'conclusions'>('editor');
-  const [conclusionsVisited, setConclusionsVisited] = useState(false);
+  const [workspace, setWorkspace] = useState<Workspace>(workspaceFromPath);
+  const [conclusionsVisited, setConclusionsVisited] = useState(
+    () => workspaceFromPath() === 'conclusions',
+  );
+  const [pcVisited, setPcVisited] = useState(() => workspaceFromPath() === 'pc');
   const upload = useRef<HTMLInputElement>(null);
   const player = useRef<PlayerRef>(null);
   const issues = validationIssues(project);
@@ -37,6 +50,23 @@ export function App() {
   const settings = project.settings;
   const dimensions = outputDimensions(settings);
   const frames = compositionFrames(settings);
+  function showWorkspace(next: Workspace) {
+    player.current?.pause();
+    setPlaying(false);
+    if (next === 'conclusions') setConclusionsVisited(true);
+    if (next === 'pc') setPcVisited(true);
+    setWorkspace(next);
+  }
+  function navigate(next: Workspace) {
+    const path = next === 'pc' ? '/pc-config' : next === 'conclusions' ? '/conclusions' : '/';
+    if (window.location.pathname !== path) window.history.pushState({}, '', path);
+    showWorkspace(next);
+  }
+  useEffect(() => {
+    const onPopState = () => showWorkspace(workspaceFromPath());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   useEffect(() => {
     setSaved(false);
     if (!allowSave || validationIssues(project).length) return;
@@ -113,7 +143,7 @@ export function App() {
         <span className="project-label">
           LOCAL WORKSPACE <span className="version">v0.1</span>
         </span>
-        <div className="header-actions">
+        <div className="header-actions" hidden={workspace !== 'editor'}>
           <span className={`save-indicator ${saved ? 'saved' : ''}`} role="status">
             ●{' '}
             {saved
@@ -147,7 +177,12 @@ export function App() {
         <div>
           <p className="eyebrow">CREATE. COMPARE. EXPORT.</p>
           <h1>
-            Benchmark editor<span> / 01</span>
+            {workspace === 'pc'
+              ? 'PC configuration'
+              : workspace === 'conclusions'
+                ? 'Performance summary'
+                : 'Benchmark editor'}
+            <span> / {workspace === 'pc' ? '03' : workspace === 'conclusions' ? '02' : '01'}</span>
           </h1>
         </div>
         <p>Precise data. Consistent graphics.</p>
@@ -171,19 +206,19 @@ export function App() {
         </div>
       )}
       <nav className="workspace-navigation" aria-label="Workspace">
-        <button aria-pressed={workspace === 'editor'} onClick={() => setWorkspace('editor')}>
+        <button aria-pressed={workspace === 'editor'} onClick={() => navigate('editor')}>
           Benchmark editor
         </button>
         <button
           aria-pressed={workspace === 'conclusions'}
           onClick={() => {
-            player.current?.pause();
-            setPlaying(false);
-            setConclusionsVisited(true);
-            setWorkspace('conclusions');
+            navigate('conclusions');
           }}
         >
           Conclusions & slides
+        </button>
+        <button aria-pressed={workspace === 'pc'} onClick={() => navigate('pc')}>
+          PC configuration
         </button>
       </nav>
       <div hidden={workspace !== 'editor'}>
@@ -433,6 +468,11 @@ export function App() {
       {conclusionsVisited && (
         <div hidden={workspace !== 'conclusions'}>
           <ConclusionsWorkspace />
+        </div>
+      )}
+      {pcVisited && (
+        <div hidden={workspace !== 'pc'}>
+          <PcConfigurationWorkspace />
         </div>
       )}
       <footer className="app-footer">

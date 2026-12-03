@@ -5,7 +5,7 @@ export const conclusionGroupInputSchema = z.object({
   videoProjectId: z.uuid(),
   name: z.string().trim().min(1).max(160),
   rowsPerSlide: z.number().int().min(1).max(8),
-  showComparison: z.boolean().default(false),
+  showComparison: z.boolean().default(true),
   items: z
     .array(z.object({ savedTestId: z.uuid(), metricKey: z.string().min(1).max(80) }))
     .min(1)

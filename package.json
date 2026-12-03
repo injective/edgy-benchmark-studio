@@ -7,6 +7,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "start": "concurrently --kill-others --names frontend,backend,renderer --prefix-colors cyan,green,magenta \"npm:dev\" \"npm:backend\" \"npm:renderer\"",
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
@@ -20,7 +21,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "npm run backend:build && node backend/dist/backend/src/database/migrate.js",
     "format:library": "prettier --write backend/src src/models/library.ts src/models/project.ts src/state/library-api.ts src/components/editor/TestLibrary* src/components/editor/test-library.css src/app/App.tsx vite.config.ts drizzle.config.ts",
-    "check:cloud": "tsx scripts/check-cloud-library.ts"
+    "check:cloud": "tsx scripts/check-cloud-library.ts",
+    "check:pc-presets": "tsx scripts/check-pc-presets.ts"
   },
   "dependencies": {
     "@neon/config": "^1.10.0",
@@ -51,6 +53,7 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.2",
+    "concurrently": "^10.0.6",
     "drizzle-kit": "^0.31.11",
     "jsdom": "26.1.0",
     "prettier": "^3.9.10",

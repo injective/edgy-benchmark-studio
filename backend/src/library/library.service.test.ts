@@ -7,10 +7,17 @@ import { DatabaseService } from '../database/database.service';
 import * as schema from '../database/schema';
 import { LibraryService } from './library.service';
 import { ConclusionsService } from './conclusions.service';
+import { PcPresetsService } from './pc-presets.service';
+import { PcLibrariesService } from './pc-libraries.service';
+import { hardwarePreset, visualPreset } from '../../../src/models/pc-preset-libraries';
+import { freshPcConfig } from '../../../src/models/pc-config';
+import { ALL_METRICS, conclusionSlides } from '../../../src/utils/conclusions';
 
 let postgres: PGlite;
 let service: LibraryService;
 let conclusions: ConclusionsService;
+let pcPresets: PcPresetsService;
+let pcLibraries: PcLibrariesService;
 
 beforeEach(async () => {
   // PGlite runs real PostgreSQL locally for tests; it never contacts Neon.
@@ -23,9 +30,133 @@ beforeEach(async () => {
   const db = drizzle(postgres, { schema });
   service = new LibraryService({ db, configured: true } as unknown as DatabaseService);
   conclusions = new ConclusionsService({ db, configured: true } as unknown as DatabaseService);
+  pcPresets = new PcPresetsService({ db, configured: true } as unknown as DatabaseService);
+  pcLibraries = new PcLibrariesService({ db, configured: true } as unknown as DatabaseService);
+});
+
+describe('independent PC libraries', () => {
+  it('isolates hardware and visual documents, including revision checks and copies', async () => {
+    const document = freshPcConfig();
+    document.components[0].value = 'Processor stored only in hardware';
+    const hardware = await pcLibraries.save('hardware', { document: hardwarePreset(document) });
+    const visual = await pcLibraries.save('visual', { document: visualPreset(document, 'Design') });
+    expect((await pcLibraries.get('hardware', hardware.id)).document).not.toHaveProperty('colors');
+    expect((await pcLibraries.get('visual', visual.id)).document).not.toHaveProperty('components');
+    expect(await pcLibraries.list('hardware')).toHaveLength(1);
+    expect(await pcLibraries.list('visual')).toHaveLength(1);
+    await expect(pcLibraries.get('hardware', visual.id)).rejects.toThrow('not found');
+    document.components[0].value = 'Updated';
+    const updated = await pcLibraries.save(
+      'hardware',
+      { document: hardwarePreset(document), revision: 1 },
+      hardware.id,
+    );
+    expect(updated.revision).toBe(2);
+    await expect(
+      pcLibraries.save(
+        'hardware',
+        { document: hardwarePreset(document), revision: 1 },
+        hardware.id,
+      ),
+    ).rejects.toThrow('changed elsewhere');
+    expect((await pcLibraries.get('visual', visual.id)).revision).toBe(1);
+    await pcLibraries.save('hardware', { document: hardwarePreset(document) });
+    expect(await pcLibraries.list('hardware')).toHaveLength(2);
+    await expect(pcLibraries.save('visual', { document })).rejects.toThrow();
+    expect(() => pcLibraries.list('unknown')).toThrow();
+  });
+
+  it('migrates legacy presets without losing originals or copying hardware into designs', async () => {
+    const document = freshPcConfig();
+    const empty = await pcPresets.save({ document: { ...document, name: 'Empty design' } });
+    document.components[0].value = 'Keep this processor';
+    const original = await pcPresets.save({ document });
+    const migration = readFileSync('backend/migrations/0003_glamorous_yellowjacket.sql', 'utf8');
+    await postgres.exec(migration.slice(migration.indexOf('--> statement-breakpoint')));
+    expect(await pcLibraries.list('visual')).toHaveLength(2);
+    expect(await pcLibraries.list('hardware')).toHaveLength(1);
+    expect((await pcLibraries.get('visual', empty.id)).document).toEqual(
+      visualPreset({ ...document, components: freshPcConfig().components }, 'Empty design'),
+    );
+    expect((await pcPresets.get(original.id)).document).toEqual(document);
+    const [hardware] = await pcLibraries.list('hardware');
+    expect((await pcLibraries.get('hardware', hardware.id)).document).toEqual(
+      hardwarePreset(document),
+    );
+  });
+});
+
+describe('PC configuration presets', () => {
+  it('persists hardware and visual design, edits with revision checks and supports copies', async () => {
+    const document = freshPcConfig();
+    document.name = 'Test system';
+    document.components[0].value = 'My processor';
+    document.components[2].details = '32 GB · dual channel';
+    document.colors.background = '#123456';
+    document.fonts.title = 'neue-thin';
+    const created = await pcPresets.save({ document });
+    expect((await pcPresets.get(created.id)).document).toEqual(document);
+    const listed = await pcPresets.list();
+    expect(listed[0].name).toBe('Test system');
+    expect(listed[0]).not.toHaveProperty('document');
+    document.components[0].value = 'Updated processor';
+    const updated = await pcPresets.save({ document, revision: 1 }, created.id);
+    expect(updated.revision).toBe(2);
+    await expect(pcPresets.save({ document, revision: 1 }, created.id)).rejects.toThrow(
+      'changed elsewhere',
+    );
+    const copy = await pcPresets.save({ document });
+    expect(copy.id).not.toBe(created.id);
+    expect(await pcPresets.list()).toHaveLength(2);
+    expect((await pcPresets.get(created.id)).document.components[0].value).toBe(
+      'Updated processor',
+    );
+  });
+  it('rejects invalid design payloads, duplicate component IDs and invalid IDs', async () => {
+    const document = freshPcConfig();
+    document.colors.text = 'not-a-color';
+    await expect(pcPresets.save({ document })).rejects.toThrow('six-digit');
+    const duplicated = freshPcConfig();
+    duplicated.components[1].id = duplicated.components[0].id;
+    await expect(pcPresets.save({ document: duplicated })).rejects.toThrow('unique');
+    await expect(pcPresets.get('wrong')).rejects.toThrow('Invalid preset ID');
+    expect(await pcPresets.list()).toEqual([]);
+  });
 });
 
 describe('conclusion groups', () => {
+  it('saves all synthetic metrics and restores one grouped program block', async () => {
+    const video = await service.createVideoProject({ name: 'AI comparison' });
+    const project = freshSample();
+    project.benchmark.testMode = 'synthetic';
+    project.benchmark.syntheticMetrics = [
+      { id: 'single', label: 'Single Precision Score', color: '#fecd8c' },
+      { id: 'half', label: 'Half Precision Score', color: '#b9c089' },
+      { id: 'quantized', label: 'Quantized Score', color: '#89aef5' },
+    ];
+    const test = await service.saveTest({
+      videoProjectId: video.id,
+      name: 'Geekbench AI',
+      project,
+    });
+    const input = {
+      videoProjectId: video.id,
+      name: 'All AI scores',
+      rowsPerSlide: 3,
+      items: [{ savedTestId: test.id, metricKey: ALL_METRICS }],
+    };
+    const saved = await conclusions.save(input);
+    const group = await conclusions.get(saved.id);
+    expect(group.items).toHaveLength(1);
+    expect(group.items[0].metricKey).toBe(ALL_METRICS);
+    expect(
+      conclusionSlides(group)
+        .pages.flat()
+        .map((row) => row.metricKey),
+    ).toEqual([ALL_METRICS]);
+    const backup = await service.exportVideoProject(video.id);
+    expect(backup.groupItems[0].metricKey).toBe(ALL_METRICS);
+  });
   it('stores ordered references to exact versions, includes them in backups and checks update revisions', async () => {
     const video = await service.createVideoProject({ name: 'Summary video' });
     const project = freshSample();

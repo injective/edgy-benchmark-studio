@@ -12,32 +12,109 @@ The library API runs locally on port 4175. Vite forwards `/api/library` to it an
 
 Neon CLI setup is also supported: `neon deploy` writes `.env.local`; the backend reads it before `.env` and accepts `DATABASE_URL_UNPOOLED` for migrations. This checkout has already been connected and migrated. With Vite and the library API running, `npm run check:cloud` verifies real cloud writes and cleans up its own temporary test data.
 
+## PC configuration slides
+
+Open **PC configuration**, or go directly to [the PC configuration workspace](http://127.0.0.1:5173/pc-config). The route works after reloading and with browser Back / Forward. Benchmark editing uses `/`, and summaries use `/conclusions`.
+
+Enter a preset name and your hardware: processor, graphics card, RAM, motherboard, PSU, storage, cooling and operating system. Each component has an editable label, model, details, color and visibility checkbox. Add up to 12 components, remove extras and reorder them with the arrows. Empty values display **Not specified**; hide unused components. At least one visible model must be entered to export.
+
+**PC slide layout** switches between **Museum Grid** (the chart-style header and two-column grid) and **Hardware Manifest** (a tall side panel, large title and numbered component list). Layout is saved with each visual preset. Existing presets default to Museum Grid. You may save an empty design as a reusable template; exporting requires at least one visible model.
+
+Edit the slide title, subtitle, channel and footer. Title, label and value fonts are independent and include the same embedded Helvetica / Helvetica Neue faces used by charts. Background, header, header text, accent, main text and secondary text colors are editable. Changing the global accent also updates components still using the previous accent; individual component colors remain customizable. The live slide uses square edges and the existing museum palette.
+
+The two cloud libraries are independent:
+
+- **PC configuration presets** save component labels, models, details, order and visibility. Loading a configuration keeps the current layout, text, fonts, colors and animation.
+- **Visual presets** save layout, slide text, fonts, global colors, component color palette and animation. Loading a design keeps all hardware entries. Palette colors repeat in component order when the configuration has more components.
+
+Each library has its own name, selector, Save changes and Save as new controls, plus its own revision conflict check. Save the configuration after changing hardware; save the visual preset after changing appearance. Saving one never updates the other. Cloud saves are explicit; the combined slide draft is also saved locally. **Download complete slide JSON** backs up the current hardware and design together.
+
+**Preview PC animation** plays the staggered reveal or fade selected in **PC entrance animation**. Edits return to the completed slide. Export the final frame with **Export PC PNG**, or render **MP4 / ProRes MOV** and use **Download PC video** when ready. Choose 1080p / 1440p / 4K, 30 / 60 FPS, duration and a separate initial pause. Output has a solid background. Auto / GPU / CPU and the shared renderer queue work as they do for test charts; ProRes encoding uses CPU.
+
+Run `npm start` for all services. On another checkout, run `npm run db:migrate` once to apply the PC preset migrations. The `pc_preset_libraries` table stores separate hardware and visual documents. Existing combined records remain in `pc_presets` as an archive: migration copies their designs and any nonempty hardware configurations into the new libraries without rewriting saved tests or groups. `npm run check:pc-presets` checks cloud create / list / reopen / update / copy / revision protection through the frontend proxy and removes only its uniquely identified temporary records.
+
+The implementation separates the document model (`src/models/pc-config.ts`), editor (`src/components/pc/PcConfigurationWorkspace.tsx`), shared SVG (`PcConfigSlide.tsx`), Remotion composition (`remotion/PcConfigComposition.tsx`) and NestJS preset service (`backend/src/library/pc-libraries.service.ts`). The projection helpers in `src/models/pc-preset-libraries.ts` extract and apply hardware and visual documents independently; each database revision tracks only that preset. Rendering still receives the complete slide document. Export resolution, codec and duration are job options.
+
 ## Conclusions and slides
 
-Open **Conclusions & slides**, choose a video project and select the exact saved test versions to include. Name the group, choose a metric for each test, arrange the order and set **Tests per slide**. Save the group in Neon to preview it, then use **Export slide PNG** to export each page as a 1920 × 1080 image for your video editor.
+The preview updates automatically as you select tests or edit the group, including **All metrics**. Saving is only needed to keep those changes in the cloud. The last opened project and saved group are remembered for this browser tab and restored after reloading; unsaved draft edits are not restored after a full reload.
+
+New conclusion groups show percentage differences by default. **Show difference within each test (%)** toggles them. Each metric uses its lowest positive result as the baseline: the baseline has no suffix, while higher results show `(+X%)`. Preview, PNG and video use the same calculation.
+
+For a selected test, choose **All metrics** to include every parameter (for example all three Geekbench AI scores, or Average FPS and 1% Low FPS together). One program block contains a group of labeled metric bars for each graphics card. Each metric has its own scale and percentage baseline. A program stays together on one slide; the compact layout fits six tests for two graphics cards, including triple-metric programs. New groups default to six tests per slide. Groups with many cards or metrics may still use fewer tests to keep labels readable. Preview, PNG and video share this layout. The choice is saved with the cloud group; existing single-metric groups continue to work.
+
+Open **Conclusions & slides**, choose a video project and select the exact saved test versions to include. Name the group, choose a metric for each test, arrange the order and set **Tests per slide**. Save the group in Neon to preview it, then use **Export slide PNG** for a finished image of the current slide, or **Render video** for an animated MP4 / MOV. Choose **Current slide** or **All slides, in order** for video. **Preview animation** plays the same composition used by the renderer.
 
 Groups support up to 100 test versions and 12 distinct model names. A test version can appear once per group; choose the intended version of each game to avoid repeats. The requested 1–8 tests per slide is reduced automatically when more models need vertical space. Bars are scaled **within each test**; FPS and synthetic scores are labeled individually and never averaged together. Optional percentages compare against the lowest valid measurement in that row; zero baselines omit percentages. Model names are matched without case/extra whitespace, and colors follow the first selected appearance of a model. The base font comes from the first selected chart.
 
-Group edits are saved explicitly, with a revision check that prevents overwriting another tab's changes. Saved test snapshots are immutable, so later editor changes cannot alter an existing group's measurements. Video-project backups include groups and their ordered references (format version 2). This first summary export is static PNG; group video animation and combined performance averages are not included.
+Group edits are saved explicitly, with a revision check that prevents overwriting another tab's changes. Saved test snapshots are immutable, so later editor changes cannot alter an existing group's measurements. Video-project backups include groups and their ordered references (format version 2). Combined performance averages are not included.
+
+Summary exports support 1080p, 1440p and 4K. Video supports 30 / 60 FPS, 3–30 seconds per slide, and a separate 0–10 second pause before each slide's animation (default: 1 second). The displayed total includes these pauses. Export settings apply to the current view and do not change saved test snapshots or cloud groups. PNG captures the final chart without animation. Both video formats use a solid background; MOV uses ProRes 4444. Auto prefers GPU for supported MP4 encoding; GPU requires hardware encoding, while CPU forces software encoding. ProRes encoding runs on CPU.
+
+Start all services with `npm start`, render, wait for completion and click **Download video**. Video files are also written to `exports/`. Summary and individual-test videos share one rendering queue, so wait for an active render to finish before starting another. Rendering continues if you leave the summary view; keep the renderer terminal running.
 
 After pulling this update on another computer, run `npm run db:migrate` before opening groups. The second migration adds only group tables and does not rewrite existing test results.
 
 ## Run on Windows
 
-Use **Node.js 24 LTS** (tested with 24.14.1) and npm. From PowerShell in this repository:
+Для запуску потрібні **Node.js 24 LTS** (перевірено на 24.14.1) та npm. Усі команди виконуй із кореня проєкту:
 
 ```powershell
-npm ci
+cd C:\webstorm-projects\edgy-benchmark-studio
+```
+
+Після першого завантаження репозиторію або зміни залежностей встанови їх командою `npm ci`. Для хмарної бібліотеки потрібен налаштований `.env.local` або `.env`; дивись [інструкцію Neon](docs/neon-setup.md). Після оновлення зі змінами структури бази виконай `npm run db:migrate`. Щодня встановлення залежностей і міграції повторювати не потрібно.
+
+### Запуск усього однією командою
+
+```powershell
+npm start
+```
+
+Ця команда запускає **фронтенд, бекенд і рендерер разом в одному терміналі**. Повідомлення кожного процесу позначені `frontend`, `backend` або `renderer`. Залиш термінал відкритим; `Ctrl+C` зупиняє всі три процеси. Якщо один із них завершується, решта також зупиняються.
+
+Якщо вже запускав ці сервіси окремо, спочатку зупини їх через `Ctrl+C` у відповідних терміналах, щоб звільнити порти. Потім виконай `npm start` і відкрий http://127.0.0.1:5173.
+
+### Окремий запуск процесів
+
+Окремі команди також доступні. `npm run backend` запускає лише NestJS API бібліотеки: фронтенд і рендерер він не запускає.
+
+| Процес | Команда | Адреса / порт | Для чого потрібен |
+| --- | --- | --- | --- |
+| Фронтенд | `npm run dev` | http://127.0.0.1:5173 | Інтерфейс, редагування, прев'ю й PNG-експорт |
+| Бекенд NestJS | `npm run backend` | `127.0.0.1:4175` | Збереження та відкриття тестів у Neon, групи висновків і резервні копії |
+| Рендерер відео | `npm run renderer` | `127.0.0.1:4174` | Експорт відео MOV / MP4 через кнопки редактора |
+
+Відкрий окремий термінал для кожного потрібного процесу й залиш їх працювати.
+
+**Термінал 1 — фронтенд:**
+
+```powershell
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`. In a second terminal, start the optional local video renderer:
+**Термінал 2 — бекенд:**
+
+```powershell
+npm run backend
+```
+
+**Термінал 3 — рендерер, коли потрібен відеоекспорт:**
 
 ```powershell
 npm run renderer
 ```
 
-Keep both terminals open. The renderer watches source changes and restarts automatically; finish an active export before editing application source. The renderer listens only on `127.0.0.1:4174`. Vite proxies `/api` to it; use Vite's default port 5173. PNG export works without the renderer. On small screens, switch between Data, Preview and Settings using the tabs.
+Після запуску відкрий http://127.0.0.1:5173 у браузері.
+
+- Для повного робочого процесу зі збереженням у хмару й відеоекспортом використовуй **`npm start`** або запускай усі три процеси окремо.
+- Для роботи з Neon, групами підсумків і PNG-слайдами достатньо **фронтенду та бекенду**.
+- Для локального редагування, анімованого прев'ю та PNG одного графіка достатньо **фронтенду**. Без бекенду працює локальне автозбереження, але хмарна бібліотека недоступна.
+- Neon працює в хмарі: окремо запускати PostgreSQL на комп'ютері не потрібно. MCP та Neon CLI також не потрібно запускати для щоденної роботи застосунку.
+
+Бекенд перед запуском компілюється, але не перезапускається автоматично після змін його коду чи `.env.local` / `.env`: зупини запуск через `Ctrl+C` та повтори `npm start` (або лише `npm run backend`, якщо запускаєш процеси окремо). Рендерер відстежує зміни коду й перезапускається автоматично; перед редагуванням дочекайся завершення активного відеоекспорту.
+
+Vite перенаправляє `/api/library` на бекенд (4175), а інші `/api` — на рендерер (4174). Усі процеси слухають лише локальний комп'ютер. На вузькому екрані перемикай панелі редактора вкладками Data, Preview і Settings.
 
 ```powershell
 npm test          # validation, math, layouts, editor interactions

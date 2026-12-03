@@ -1,5 +1,64 @@
 # Changelog
 
+## Summary percentage defaults — 2026-11-10
+
+- Enable percentage comparisons by default for new summary groups while preserving the checkbox and existing saved preferences. Each metric compares against its own lowest valid result; the baseline has no percentage suffix.
+
+## Six tests per conclusion slide — 2026-11-10
+
+- Fit six tests for two cards on one slide, including grouped triple metrics, with a shorter header and adaptive spacing.
+- Keep complete programs together and share the layout between preview, PNG and video. New groups default to six tests per slide.
+- Keep all program titles at the same font size without stretching, wrap long names onto two lines, and reserve each test's minimum readable height. Widen the title area to leave a 6px gap before the chart.
+- Verified the saved six-test synthetic summary through the video composition and added pagination/bar-boundary coverage.
+
+
+## Separate PC hardware and visual presets — 2026-11-03
+
+- Split the PC workspace into independent hardware and visual cloud libraries with separate names, saves, copies and revision checks.
+- Switching designs preserves hardware; switching configurations preserves appearance. Empty visual templates remain supported.
+- Added a versioned migration that retains original combined presets, copies appearance without hardware values, and imports nonempty hardware configurations separately. Existing local slide drafts remain usable.
+- Added migration, payload isolation and cross-library editing tests; updated the cloud verification command and README.
+
+
+## PC design variants — 2026-11-03
+
+- Added Hardware Manifest: a header-free composition with a colored side panel, large type, numbered hardware list and staggered horizontal reveal.
+- Added a persistent layout selector and backward compatibility for existing Museum Grid presets. Empty designs can be saved as reusable cloud templates.
+- Saved the user's current seven-component design as Museum Grid and a separate Hardware Manifest variant. Verified both PNG layouts and the new video composition.
+
+## PC configuration workspace — 2026-11-03
+
+- Added `/pc-config` with a dedicated editable hardware slide, 1–12 reorderable components, visibility, per-component colors, title / label / value fonts, editable slide text and museum palette controls. Added browser history navigation for all three workspaces.
+- Added explicit Neon preset create / reopen / edit / save-as-new flows, local draft persistence, JSON backup and revision conflict protection. Stored the complete hardware and visual document together in a new `pc_presets` table.
+- Added a shared SVG / Remotion composition, staggered or fade animation, static PNG and MP4 / ProRes MOV export with resolution, frame rate, pause, duration and rendering-device controls.
+- Tested the generated Drizzle migration and preset operations on a temporary Neon branch before production. Verified the production API end to end and real PNG / GPU video output; removed verification records and the temporary branch.
+- Added model, SVG parity, database, editing, draft restoration and direct-route tests, plus the reusable `check:pc-presets` command.
+
+## Grouped summary metrics — 2026-11-03
+
+- Display All metrics as one program block, grouping all labeled metric bars under each graphics card. Preserve independent metric scales and percentage baselines.
+- Allocate block height by device and metric count and keep each program on one slide in preview, PNG and video.
+- Corrected the user's Geekbench 7 Vulkan comparison with a synthetic saved version and updated Summary references, preserving the original historical snapshot and scores.
+
+## Summary preview visibility — 2026-11-03
+
+- Keep the summary chart visible and update it immediately when changing metrics, titles, rows per slide or selected tests. Load selected snapshots for new drafts without requiring a cloud save.
+- Restore the last opened video project and saved group after reloading the browser tab. Show unsaved changes explicitly and stop animation when the chart changes.
+- Added regression tests for live preview, failed saves and restoring the selected group.
+
+## All metrics in summary slides — 2026-11-03
+
+- Added **All metrics** for each selected conclusion test, including all three Geekbench AI scores. Each metric is a labeled row with independent scaling and percentage comparisons in PNG, animated preview and video.
+- Expanded metrics before pagination and preserved the selection in cloud groups and backups. Existing groups remain compatible; no database migration is needed.
+- Added PostgreSQL save/restore, selection UI, three-metric chart and video pagination tests.
+
+## Summary image and video exports — 2026-11-03
+
+- Added animated MP4 / ProRes MOV exports for the current conclusion slide or all slides in order, using the same chart and per-test percentages as PNG and preview.
+- Added animation preview, 1080p / 1440p / 4K output, 30 / 60 FPS, per-slide duration, initial pause and Auto / GPU / CPU controls. PNG now follows the selected output resolution.
+- Reused the individual-test renderer and job queue, with validated summary snapshots, progress and download links. Fixed renderer bundling of shared TypeScript models that use Node-compatible .js imports.
+- Added validation, timing, final-frame parity and export-control tests. No database migration is required.
+
 ## Conclusion groups and slides — 2026-11-03
 
 - Added named cloud conclusion groups with ordered references to exact saved test versions and a selectable game/synthetic metric for each row.

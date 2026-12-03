@@ -1,34 +1,68 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type {
   ConclusionGroup,
   ConclusionGroupInput,
   ConclusionGroupSummary,
 } from '../../models/conclusions';
-import type { SavedTestSummary, VideoProjectSummary } from '../../models/library';
+import type { SavedTest, SavedTestSummary, VideoProjectSummary } from '../../models/library';
 import { libraryApi } from '../../state/library-api';
-import { conclusionSlides } from '../../utils/conclusions';
-import { exportConclusionPNG } from '../../utils/export-conclusions';
-import { ConclusionChart } from '../chart/ConclusionChart';
+import { ALL_METRICS, conclusionSlides } from '../../utils/conclusions';
+import { ConclusionPresentation } from './ConclusionPresentation';
 import { Field } from '../editor/Fields';
 import './conclusions.css';
 
+const selectionKey = 'benchmark-summary-selection';
+function readSelection(): { videoId: string; groupId: string } {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(selectionKey) ?? '{}');
+    return {
+      videoId: typeof value.videoId === 'string' ? value.videoId : '',
+      groupId: typeof value.groupId === 'string' ? value.groupId : '',
+    };
+  } catch {
+    return { videoId: '', groupId: '' };
+  }
+}
+function rememberSelection(videoId: string, groupId = '') {
+  try {
+    sessionStorage.setItem(selectionKey, JSON.stringify({ videoId, groupId }));
+  } catch {
+    /* Storage can be unavailable. */
+  }
+}
+
 export function ConclusionsWorkspace() {
+  const [initialSelection] = useState(readSelection);
   const [videos, setVideos] = useState<VideoProjectSummary[]>([]);
-  const [videoId, setVideoId] = useState('');
+  const [videoId, setVideoId] = useState(initialSelection.videoId);
   const [tests, setTests] = useState<SavedTestSummary[]>([]);
   const [groups, setGroups] = useState<ConclusionGroupSummary[]>([]);
   const [opened, setOpened] = useState<ConclusionGroup | null>(null);
   const [preview, setPreview] = useState<ConclusionGroup | null>(null);
   const [items, setItems] = useState<ConclusionGroupInput['items']>([]);
   const [name, setName] = useState('Performance summary');
-  const [rowsPerSlide, setRowsPerSlide] = useState(4);
-  const [showComparison, setShowComparison] = useState(false);
+  const [rowsPerSlide, setRowsPerSlide] = useState(6);
+  const [showComparison, setShowComparison] = useState(true);
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState('');
   const [search, setSearch] = useState('');
+  const [snapshots, setSnapshots] = useState<Record<string, SavedTest>>({});
+  const [draftId] = useState(() => crypto.randomUUID());
+
+  function applyGroup(group: ConclusionGroup) {
+    setOpened(group);
+    setPreview(group);
+    setName(group.name);
+    setRowsPerSlide(group.rowsPerSlide);
+    setShowComparison(group.showComparison);
+    setItems(group.items.map(({ savedTestId, metricKey }) => ({ savedTestId, metricKey })));
+    setPage(0);
+    setDirty(false);
+    rememberSelection(group.videoProjectId, group.id);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -50,10 +84,17 @@ export function ConclusionsWorkspace() {
     if (!videoId) return;
     setLoading(true);
     void Promise.all([libraryApi.tests(videoId), libraryApi.groups(videoId)])
-      .then(([tests, groups]) => {
+      .then(async ([tests, groups]) => {
         if (!cancelled) {
           setTests(tests);
           setGroups(groups);
+          if (
+            videoId === initialSelection.videoId &&
+            groups.some((group) => group.id === initialSelection.groupId)
+          ) {
+            const group = await libraryApi.group(initialSelection.groupId);
+            if (!cancelled) applyGroup(group);
+          }
         }
       })
       .catch(() => {
@@ -70,20 +111,50 @@ export function ConclusionsWorkspace() {
     };
   }, [videoId]);
 
+  const loadedTests = useMemo(
+    () => ({
+      ...snapshots,
+      ...Object.fromEntries((preview?.items ?? []).map((item) => [item.savedTestId, item.test])),
+    }),
+    [snapshots, preview],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const missing = items.filter((item) => !loadedTests[item.savedTestId]);
+    if (!missing.length) return;
+    void Promise.all(missing.map((item) => libraryApi.test(item.savedTestId)))
+      .then((tests) => {
+        if (!cancelled)
+          setSnapshots((current) => ({
+            ...current,
+            ...Object.fromEntries(tests.map((test) => [test.id, test])),
+          }));
+      })
+      .catch(() => {
+        if (!cancelled)
+          setMessage(
+            'Could not load measurements for the preview. Check the library API and select the test again.',
+          );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [items, loadedTests]);
+
   function resetGroup() {
     setOpened(null);
     setPreview(null);
     setItems([]);
     setName('Performance summary');
     setRowsPerSlide(4);
-    setShowComparison(false);
+    setShowComparison(true);
     setPage(0);
     setDirty(false);
   }
 
   function markChanged() {
     setDirty(true);
-    setPreview(null);
     setPage(0);
   }
 
@@ -102,14 +173,7 @@ export function ConclusionsWorkspace() {
     if (dirty && !window.confirm('Discard unsaved changes to this conclusion group?')) return;
     await runAction(async () => {
       const group = await libraryApi.group(id);
-      setOpened(group);
-      setPreview(group);
-      setName(group.name);
-      setRowsPerSlide(group.rowsPerSlide);
-      setShowComparison(group.showComparison);
-      setItems(group.items.map(({ savedTestId, metricKey }) => ({ savedTestId, metricKey })));
-      setPage(0);
-      setDirty(false);
+      applyGroup(group);
       setMessage('Group opened with its selected test versions.');
     });
   }
@@ -123,6 +187,7 @@ export function ConclusionsWorkspace() {
       const group = await libraryApi.group(saved.id);
       setOpened(group);
       setPreview(group);
+      rememberSelection(videoId, group.id);
       setGroups(await libraryApi.groups(videoId));
       setDirty(false);
       setPage(0);
@@ -139,7 +204,28 @@ export function ConclusionsWorkspace() {
     markChanged();
   }
 
-  const slides = preview ? conclusionSlides(preview) : null;
+  const livePreview = useMemo<ConclusionGroup | null>(() => {
+    if (
+      !items.length ||
+      !Number.isInteger(rowsPerSlide) ||
+      rowsPerSlide < 1 ||
+      rowsPerSlide > 8 ||
+      items.some((item) => !loadedTests[item.savedTestId])
+    )
+      return null;
+    return {
+      id: opened?.id ?? draftId,
+      videoProjectId: videoId,
+      name: name.trim() || 'Performance summary',
+      rowsPerSlide,
+      showComparison,
+      revision: opened?.revision ?? 1,
+      createdAt: opened?.createdAt ?? '',
+      updatedAt: opened?.updatedAt ?? '',
+      items: items.map((item) => ({ ...item, test: loadedTests[item.savedTestId] })),
+    };
+  }, [items, rowsPerSlide, loadedTests, opened, draftId, videoId, name, showComparison]);
+  const slides = livePreview ? conclusionSlides(livePreview) : null;
   const filteredTests = tests.filter((test) =>
     `${test.name} ${test.benchmarkName} ${test.resolution} ${test.graphicsSettings}`
       .toLowerCase()
@@ -166,6 +252,8 @@ export function ConclusionsWorkspace() {
                 if (dirty && !window.confirm('Discard unsaved changes to this conclusion group?'))
                   return;
                 setVideoId(event.target.value);
+                rememberSelection(event.target.value);
+                setSnapshots({});
                 setTests([]);
                 setGroups([]);
                 setMessage('');
@@ -191,8 +279,10 @@ export function ConclusionsWorkspace() {
                     else if (
                       !dirty ||
                       window.confirm('Discard unsaved changes to this conclusion group?')
-                    )
+                    ) {
                       resetGroup();
+                      rememberSelection(videoId);
+                    }
                   }}
                 >
                   <option value="">New group</option>
@@ -226,6 +316,9 @@ export function ConclusionsWorkspace() {
                   }}
                 />
               </Field>
+              <p>
+                All metrics groups every parameter under each graphics card in one program block.
+              </p>
               <label className="checkbox">
                 <input
                   type="checkbox"
@@ -316,6 +409,9 @@ export function ConclusionsWorkspace() {
                               {metric.label}
                             </option>
                           ))}
+                          {(test?.metricOptions?.length ?? 2) > 1 && (
+                            <option value={ALL_METRICS}>All metrics</option>
+                          )}
                         </select>
                       </Field>
                       <div className="summary-row-actions">
@@ -383,7 +479,7 @@ export function ConclusionsWorkspace() {
         </div>
       </aside>
       <section className="conclusions-preview">
-        {preview && slides ? (
+        {livePreview && slides ? (
           <>
             <div className="conclusions-slide-toolbar">
               <button
@@ -393,7 +489,8 @@ export function ConclusionsWorkspace() {
                 ← Previous slide
               </button>
               <span>
-                Slide {page + 1} / {slides.pages.length} · {slides.rowsPerSlide} tests per slide
+                Slide {page + 1} / {slides.pages.length} · up to {slides.rowsPerSlide} tests per
+                slide
               </span>
               <button
                 disabled={busy || page >= slides.pages.length - 1}
@@ -401,27 +498,22 @@ export function ConclusionsWorkspace() {
               >
                 Next slide →
               </button>
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={() =>
-                  void runAction(async () => {
-                    await exportConclusionPNG(preview, page);
-                    setMessage('Slide exported as a 1920 × 1080 PNG.');
-                  })
-                }
-              >
-                Export slide PNG
-              </button>
             </div>
-            <div className="conclusions-chart">
-              <ConclusionChart group={preview} page={page} />
-            </div>
+            <ConclusionPresentation
+              key={`${livePreview.id}:${livePreview.revision}`}
+              group={livePreview}
+              page={page}
+            />
             <p>
               Each test has its own scale. Games and synthetic scores are not averaged together.
               Colors follow the first selected appearance of each model.
             </p>
-            {slides.rowsPerSlide < preview.rowsPerSlide && (
+            {dirty && (
+              <p role="status">
+                Preview includes unsaved changes. Save the group to keep them in the cloud.
+              </p>
+            )}
+            {slides.rowsPerSlide < livePreview.rowsPerSlide && (
               <p>
                 More models need more vertical space, so this group uses {slides.rowsPerSlide} tests
                 per slide.
@@ -432,8 +524,9 @@ export function ConclusionsWorkspace() {
           <div className="conclusions-empty">
             <h2>All your tests, ready for conclusions</h2>
             <p>
-              Select a video project, choose test versions and save a group to preview its slides.
-              Changes to a group stay local until you save.
+              {items.length
+                ? 'Loading selected measurements… Check that Tests per slide is between 1 and 8.'
+                : 'Select a video project and test versions, or open a saved group to preview its slides. Changes stay local until you save.'}
             </p>
           </div>
         )}

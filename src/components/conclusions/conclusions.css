@@ -94,3 +94,9 @@
     max-height: none;
   }
 }
+.conclusions-export-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin: 20px 0;
+}

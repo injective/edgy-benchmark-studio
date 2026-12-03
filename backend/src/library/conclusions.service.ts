@@ -8,7 +8,7 @@ import {
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { conclusionGroupInputSchema } from '../../../src/models/conclusions.js';
-import { metricOptions, summaryDevices } from '../../../src/utils/conclusions.js';
+import { conclusionMetricOptions, summaryDevices } from '../../../src/utils/conclusions.js';
 import { DatabaseService } from '../database/database.service.js';
 import {
   conclusionGroupItems,
@@ -95,7 +95,7 @@ export class ConclusionsService {
       }));
       for (const item of orderedItems) {
         if (
-          !metricOptions(item.test.snapshot.benchmark).some(
+          !conclusionMetricOptions(item.test.snapshot.benchmark).some(
             (metric) => metric.key === item.metricKey,
           )
         ) {

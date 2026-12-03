@@ -15,6 +15,20 @@
       "when": 1793712923803,
       "tag": "0001_lying_next_avengers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793737335652,
+      "tag": "0002_elite_gorgon",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1793740206656,
+      "tag": "0003_glamorous_yellowjacket",
+      "breakpoints": true
     }
   ]
 }
