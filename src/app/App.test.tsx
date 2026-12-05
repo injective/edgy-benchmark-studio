@@ -1,12 +1,27 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from './App';
 
 vi.mock('../state/library-api', () => ({
   libraryApi: { status: async () => ({ configured: false, ready: false }) },
 }));
 vi.mock('../state/pc-libraries-api', () => ({ pcLibrariesApi: { list: async () => [] } }));
+
+// JSDOM has no native modal dialog behavior; browsers provide focus trapping and Escape.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open');
+  };
+});
+
+function openAppearance() {
+  fireEvent.click(screen.getByRole('button', { name: '⚙ Chart settings' }));
+  fireEvent.click(screen.getByRole('button', { name: /Appearance Fonts, colors/ }));
+}
 
 vi.mock('@remotion/player', async () => {
   const { forwardRef, useImperativeHandle } = await import('react');
@@ -84,7 +99,7 @@ describe('live chart preview', () => {
     render(<App />);
     fireEvent.input(screen.getByLabelText('Color for GPU 2'), { target: { value: '#e60f77' } });
     const chart = () => screen.getByRole('img');
-    expect(chart().querySelector('rect[rx="3"][fill="#e60f77"]')).toBeTruthy();
+    expect(chart().querySelector('rect.metric-bar[fill="#e60f77"]')).toBeTruthy();
     fireEvent.change(screen.getAllByLabelText('Result status')[1], {
       target: { value: 'notTested' },
     });
@@ -95,10 +110,11 @@ describe('live chart preview', () => {
     fireEvent.click(screen.getByLabelText('Use #89aef6 for GPU 2'));
     expect(status.getAttribute('fill')).toBe('#89aef6');
     fireEvent.change(screen.getAllByLabelText('Result status')[1], { target: { value: 'ok' } });
-    expect(chart().querySelector('rect[rx="3"][fill="#89aef6"]')).toBeTruthy();
+    expect(chart().querySelector('rect.metric-bar[fill="#89aef6"]')).toBeTruthy();
   });
   it('updates fonts, text size, weight and benchmark data immediately without playback', () => {
     render(<App />);
+    openAppearance();
     const chart = () => screen.getByRole('img') as unknown as SVGSVGElement;
     fireEvent.change(screen.getByLabelText('Chart font'), { target: { value: 'georgia' } });
     expect(chart().style.fontFamily).toContain('Georgia');
@@ -122,10 +138,45 @@ describe('live chart preview', () => {
     render(<App />);
     fireEvent.click(screen.getByLabelText('Restart animation preview'));
     expect(screen.queryByRole('img')).toBeNull();
+    openAppearance();
     fireEvent.change(screen.getByLabelText('Chart font'), { target: { value: 'courier' } });
     expect((screen.getByRole('img') as unknown as SVGSVGElement).style.fontFamily).toContain(
       'Courier New',
     );
     expect(screen.getByLabelText('Restart animation preview')).toBeTruthy();
   });
+});
+
+it('keeps export visible and edits chart settings in a categorized live modal', () => {
+  render(<App />);
+  const exports = screen.getByRole('complementary', { name: 'Graphics export' });
+  expect(within(exports).getByRole('heading', { name: 'Export graphics' })).toBeTruthy();
+  expect(screen.queryByLabelText('Chart font')).toBeNull();
+  const opener = within(exports).getByRole('button', { name: '⚙ Chart settings' });
+  opener.focus();
+  fireEvent.click(opener);
+  const dialog = screen.getByRole('dialog', { name: 'Chart settings' });
+  expect(within(dialog).getByLabelText('Layout')).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: /Appearance Fonts, colors/ }));
+  expect(within(dialog).queryByLabelText('Layout')).toBeNull();
+  fireEvent.change(within(dialog).getByLabelText('Chart font'), { target: { value: 'georgia' } });
+  expect((screen.getByRole('img') as unknown as SVGSVGElement).style.fontFamily).toContain(
+    'Georgia',
+  );
+  fireEvent.click(within(dialog).getByRole('button', { name: /Motion Animation/ }));
+  fireEvent.change(within(dialog).getByLabelText('Start pause (seconds)'), {
+    target: { value: '2' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.activeElement).toBe(opener);
+  fireEvent.click(opener);
+  fireEvent.click(screen.getByRole('button', { name: /Motion Animation/ }));
+  expect((screen.getByLabelText('Start pause (seconds)') as HTMLInputElement).value).toBe('2');
+  fireEvent(screen.getByRole('dialog'), new Event('cancel', { bubbles: false, cancelable: true }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.body.style.overflow).toBe('');
+  fireEvent.click(opener);
+  fireEvent.click(screen.getByRole('dialog'));
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

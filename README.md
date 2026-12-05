@@ -12,6 +12,16 @@ The library API runs locally on port 4175. Vite forwards `/api/library` to it an
 
 Neon CLI setup is also supported: `neon deploy` writes `.env.local`; the backend reads it before `.env` and accepts `DATABASE_URL_UNPOOLED` for migrations. This checkout has already been connected and migrated. With Vite and the library API running, `npm run check:cloud` verifies real cloud writes and cleans up its own temporary test data.
 
+## Chart settings and export
+
+The benchmark editor keeps **Export graphics** visible in the right panel. Click **Chart settings** above it to open a wide settings window:
+
+- **Composition**: presets, layout, visible metrics, legend, percentages, sorting, canvas and output size.
+- **Appearance**: chart style, fonts (including per-element faces), colors, background and precision.
+- **Motion**: initial pause, animation, duration and frame rate.
+
+A live chart preview stays beside the controls on larger screens. On phones, categories run across the top and the preview follows the controls. Changes apply immediately and use the existing autosave. Close with **Done**, the close button, Escape or the backdrop; closing keeps the edits and returns focus to the settings button. The mobile editor's third panel is now labeled **Export**.
+
 ## PC configuration slides
 
 Open **PC configuration**, or go directly to [the PC configuration workspace](http://127.0.0.1:5173/pc-config). The route works after reloading and with browser Back / Forward. Benchmark editing uses `/`, and summaries use `/conclusions`.

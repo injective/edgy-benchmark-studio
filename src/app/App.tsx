@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Player, type PlayerRef } from '@remotion/player';
 import { BenchmarkComposition } from '../../remotion/BenchmarkComposition';
 import { BenchmarkChart } from '../components/chart/BenchmarkChart';
-import { ChartSettings } from '../components/editor/ChartSettings';
+import { ChartSettingsDialog } from '../components/editor/ChartSettingsDialog';
 import { SyntheticMetricsEditor } from '../components/editor/SyntheticMetricsEditor';
 import { GPUResultsEditor } from '../components/editor/GPUResultsEditor';
 import { ExportPanel } from '../components/editor/ExportPanel';
@@ -38,6 +38,7 @@ export function App() {
   const [allowSave, setAllowSave] = useState(!initial.message);
   const [playing, setPlaying] = useState(false);
   const [tab, setTab] = useState('data');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [workspace, setWorkspace] = useState<Workspace>(workspaceFromPath);
   const [conclusionsVisited, setConclusionsVisited] = useState(
     () => workspaceFromPath() === 'conclusions',
@@ -51,6 +52,7 @@ export function App() {
   const dimensions = outputDimensions(settings);
   const frames = compositionFrames(settings);
   function showWorkspace(next: Workspace) {
+    setSettingsOpen(false);
     player.current?.pause();
     setPlaying(false);
     if (next === 'conclusions') setConclusionsVisited(true);
@@ -229,7 +231,7 @@ export function App() {
               key={value}
               onClick={() => setTab(value)}
             >
-              {value}
+              {value === 'settings' ? 'Export' : value}
             </button>
           ))}
         </nav>
@@ -444,17 +446,18 @@ export function App() {
               <p>Export with alpha. Drop above gameplay in DaVinci Resolve.</p>
             </div>
           </section>
-          <aside className="settings-panel panel">
+          <aside className="settings-panel panel export-only" aria-label="Graphics export">
             <div className="panel-heading">
-              <h2>Design & export</h2>
-              <span className="panel-icon">⚙</span>
+              <h2>Export</h2>
+              <button
+                className="chart-settings-trigger"
+                onClick={() => setSettingsOpen(true)}
+                aria-haspopup="dialog"
+              >
+                ⚙ Chart settings
+              </button>
             </div>
             <div className="panel-body">
-              <ChartSettings
-                testMode={project.benchmark.testMode}
-                settings={settings}
-                onChange={patchSettings}
-              />
               <ExportPanel
                 onSettingsChange={patchSettings}
                 project={project}
@@ -464,6 +467,13 @@ export function App() {
             </div>
           </aside>
         </main>
+        {settingsOpen && (
+          <ChartSettingsDialog
+            project={project}
+            onChange={patchSettings}
+            onClose={() => setSettingsOpen(false)}
+          />
+        )}
       </div>
       {conclusionsVisited && (
         <div hidden={workspace !== 'conclusions'}>

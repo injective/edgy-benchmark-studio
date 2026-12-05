@@ -1,5 +1,18 @@
 # Changelog
 
+## Square corners throughout the studio — 2026-12-03
+
+- Remove rounded corners from panels, buttons, fields, dialogs, badges, palettes and mobile layouts. Use square native slider handles and color swatches.
+- Remove SVG rectangle radii from benchmark bars, legends and header accents so PNG and video match the square-corner preview.
+
+## Focused export panel and chart settings dialog — 2026-12-03
+
+- Keep Export graphics in the benchmark sidebar and move design controls into a wide, categorized Chart settings dialog with a live preview.
+- Size the dialog to 90% of the viewport width, capped at 1920px.
+- Add responsive category navigation, native modal keyboard/focus behavior, Escape/backdrop closing and immediate updates using the existing project state and autosave.
+- Rename the mobile settings panel to Export and add regression coverage for live editing, category switching, closing and focus restoration.
+
+
 ## Summary percentage defaults — 2026-11-10
 
 - Enable percentage comparisons by default for new summary groups while preserving the checkbox and existing saved preferences. Each metric compares against its own lowest valid result; the baseline has no percentage suffix.

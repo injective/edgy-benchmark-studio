@@ -1,0 +1,45 @@
+/* Native slider handles and color swatches follow the same square-corner design. */
+input[type='range'] {
+  appearance: none;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  background: #00131740;
+  border-radius: 0;
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 0;
+  background: #001317;
+}
+input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 0;
+  background: #00131740;
+}
+input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 0;
+  background: #001317;
+}
+input[type='color']::-webkit-color-swatch {
+  border-radius: 0;
+}
+input[type='color']::-moz-color-swatch {
+  border-radius: 0;
+}
+progress::-webkit-progress-bar {
+  border-radius: 0;
+}
+progress::-webkit-progress-value {
+  border-radius: 0;
+}
+progress::-moz-progress-bar {
+  border-radius: 0;
+}

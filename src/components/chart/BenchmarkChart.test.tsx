@@ -29,7 +29,7 @@ describe('shared SVG chart', () => {
       restored.settings.aspectRatio = aspectRatio;
       const wrapper = document.createElement('div');
       wrapper.innerHTML = renderToStaticMarkup(<BenchmarkChart project={restored}/>);
-      expect(wrapper.querySelectorAll('rect[rx="3"]')).toHaveLength(6);
+      expect(wrapper.querySelectorAll('rect.metric-bar')).toHaveLength(6);
       const texts = [...wrapper.querySelectorAll('text')];
       for (const metric of restored.benchmark.syntheticMetrics) {
         expect(texts.find(text => text.textContent === metric.label)?.getAttribute('fill')).toBe('#ffffff');
@@ -44,7 +44,7 @@ describe('shared SVG chart', () => {
     restored.benchmark.results[0].status = 'notTested';
     const wrapper = document.createElement('div');
     wrapper.innerHTML = renderToStaticMarkup(<BenchmarkChart project={restored}/>);
-    expect(wrapper.querySelectorAll('rect[rx="3"]')).toHaveLength(3);
+    expect(wrapper.querySelectorAll('rect.metric-bar')).toHaveLength(3);
   });
   it('hides the metric legend without hiding source notes or FPS values', () => {
     const project = freshSample();
@@ -112,7 +112,7 @@ describe('shared SVG chart', () => {
       const widths = (frame: number) => {
         const wrapper = document.createElement('div');
         wrapper.innerHTML = renderToStaticMarkup(<BenchmarkChart project={project} frame={frame}/>);
-        return [...wrapper.querySelectorAll('rect[rx="3"]')].map(bar => Number(bar.getAttribute('width')));
+        return [...wrapper.querySelectorAll('rect.metric-bar')].map(bar => Number(bar.getAttribute('width')));
       };
       expect(widths(0).every(width => width === 0)).toBe(true);
       expect(widths(2 * fps - 1).every(width => width === 0)).toBe(true);
@@ -133,7 +133,7 @@ describe('shared SVG chart', () => {
     expect(chartBarStart(project)).toBe(900);
     const wrapper = document.createElement('div');
     wrapper.innerHTML = renderToStaticMarkup(<BenchmarkChart project={project}/>);
-    expect(new Set([...wrapper.querySelectorAll('rect[rx="3"]')].map(bar => bar.getAttribute('x')))).toEqual(new Set(['900']));
+    expect(new Set([...wrapper.querySelectorAll('rect.metric-bar')].map(bar => bar.getAttribute('x')))).toEqual(new Set(['900']));
     expect(wrapper.querySelector('text[textLength]')?.getAttribute('textLength')).toBe('788');
     project.settings.aspectRatio = '9:16';
     expect(chartBarStart(project)).toBe(92);
@@ -244,7 +244,7 @@ describe('shared SVG chart', () => {
   it('renders equal measurements as equal bar widths', () => {
     const {project} = svgFor(2, '16:9', false); project.benchmark.results.forEach(row => row.avgFps = 50);
     const wrapper = document.createElement('div'); wrapper.innerHTML = renderToStaticMarkup(<BenchmarkChart project={project}/>);
-    const bars = wrapper.querySelectorAll('rect[rx="3"]');
+    const bars = wrapper.querySelectorAll('rect.metric-bar');
     expect(bars).toHaveLength(2); expect(bars[0].getAttribute('width')).toBe(bars[1].getAttribute('width'));
   });
   it('does not render an opaque background in overlay mode', () => {

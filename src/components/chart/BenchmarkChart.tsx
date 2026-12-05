@@ -14,7 +14,7 @@ function elementFont(project: Project, group: FontGroup): CSSProperties {
 }
 const fit = (text: string, max: number) => text.length > max ? `${text.slice(0, max - 1)}…` : text;
 export function MetricBar({x, y, width, height, color, low = false}: {x: number; y: number; width: number; height: number; color: string; low?: boolean}) {
-  return <rect x={x} y={y} width={Math.max(0, width)} height={height} rx={3} fill={color} fillOpacity={low ? 0.32 : 1} stroke={low ? color : 'none'} strokeWidth={low ? 1.5 : 0}/>;
+  return <rect className="metric-bar" x={x} y={y} width={Math.max(0, width)} height={height} fill={color} fillOpacity={low ? 0.32 : 1} stroke={low ? color : 'none'} strokeWidth={low ? 1.5 : 0}/>;
 }
 export function ValueLabel({x, y, text, color = '#f0f4ef', size = 28, scale = 1, maxWidth = 126}: {x: number; y: number; text: string; color?: string; size?: number; scale?: number; maxWidth?: number}) {
   return <text x={x} y={y} fill={color} fontSize={Math.min(size, maxWidth / (scale * Math.max(1, text.length * 0.62))) * scale} fontWeight="inherit" fontVariant="tabular-nums">{text}</text>;
@@ -32,7 +32,7 @@ export function ChartHeader({project, width, portrait}: {project: Project; width
     <text style={elementFont(project, 'headings')} x={width - 72} y={334} textAnchor="end" fontSize={19 * settings.fontScale} fill="#b9c089">{benchmark.metricHeading}</text>
   </g>;
   return <g>
-    <rect x={72} y={72} width={7} height={26} rx={2} fill={settings.accent}/>
+    <rect x={72} y={72} width={7} height={26} fill={settings.accent}/>
     <text style={elementFont(project, 'channel')} x={96} y={93} fontSize={(22) * project.settings.fontScale} letterSpacing={2} fill={settings.accent}>https://www.youtube.com/@edgy.channel</text>
     <text style={elementFont(project, 'title')} x={72} y={portrait ? 184 : 190} fontSize={(portrait ? 57 : 76) * project.settings.fontScale} fontWeight="inherit" fill={project.settings.chartStyle === 'museum' ? '#fecd8c' : '#f0f4ef'}>{title}</text>
     <text style={elementFont(project, 'subtitle')} x={72} y={245} fontSize={(25) * project.settings.fontScale} fill={project.settings.chartStyle === 'museum' ? '#b9c089' : '#b5c1bd'}>{subtitle}</text>
@@ -117,9 +117,9 @@ export function ChartFooter({project, width, height}: {project: Project; width: 
   }
   return <g>
     {project.settings.showLegend && <g>
-    <rect x={72} y={height - 143} width={24} height={12} rx={2} fill="#ffffff"/>
+    <rect x={72} y={height - 143} width={24} height={12} fill="#ffffff"/>
     <text style={elementFont(project, 'legend')} x={109} y={height - 127} fontSize={(21) * project.settings.fontScale} fill="#ffffff">Average FPS</text>
-    {project.settings.metrics === 'both' && <><rect x={300} y={height - 143} width={24} height={12} rx={2} fill="#ffffff" fillOpacity={0.32} stroke="#ffffff"/><text style={elementFont(project, 'legend')} x={337} y={height - 127} fontSize={(21) * project.settings.fontScale} fill="#ffffff">1% Low FPS</text></>}
+    {project.settings.metrics === 'both' && <><rect x={300} y={height - 143} width={24} height={12} fill="#ffffff" fillOpacity={0.32} stroke="#ffffff"/><text style={elementFont(project, 'legend')} x={337} y={height - 127} fontSize={(21) * project.settings.fontScale} fill="#ffffff">1% Low FPS</text></>}
 
     </g>}
     {project.benchmark.notes?.trim() && <text x={72} y={height - 66} fontSize={(19) * project.settings.fontScale} fill={project.settings.chartStyle === 'museum' ? '#b9c089' : '#b5c1bd'}>{fit(project.benchmark.notes.trim(), width > 1200 ? 130 : 75)}</text>}
