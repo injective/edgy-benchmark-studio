@@ -25,7 +25,7 @@ export const workerStages = [
 ] as const;
 export const jobStates = ['queued', ...activeStates, 'completed', 'cancelled', 'failed'] as const;
 export type JobState = (typeof jobStates)[number];
-export type JobKind = 'demo' | 'gpu_preview' | 'gpu_render';
+export type JobKind = 'demo' | 'analyze' | 'gpu_preview' | 'gpu_render';
 export type Role = 'viewer' | 'editor' | 'admin' | 'owner';
 
 export const isActive = (state: JobState) => (activeStates as readonly string[]).includes(state);
@@ -40,6 +40,7 @@ export const projectInputSchema = z.object({
 });
 export const jobInputSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('demo'), idempotencyKey: z.uuid() }),
+  z.object({ kind: z.literal('analyze'), idempotencyKey: z.uuid(), spec: gpuSpecSchema }),
   z.object({
     kind: z.enum(['gpu_preview', 'gpu_render']),
     idempotencyKey: z.uuid(),
@@ -56,6 +57,7 @@ export const progressSchema = leaseSchema.extend({
 });
 export const artifactNames = [
   'spec.json',
+  'proposal.json',
   'manifest.json',
   'scene.blend',
   'asset.glb',
@@ -66,6 +68,13 @@ export const artifactNames = [
   'animation.mp4',
 ] as const;
 export const artifactNameSchema = z.enum(artifactNames);
+export const referenceViews = ['front', 'back', 'side', 'other'] as const;
+export const referenceViewSchema = z.enum(referenceViews);
+export type ReferenceView = z.infer<typeof referenceViewSchema>;
+export const maxReferences = 8;
+export const maxReferenceBytes = 3_000_000;
+export type AiReference = { id: string; view: ReferenceView; bytes: number };
+
 export const failureSchema = leaseSchema.extend({ error: z.string().max(500) });
 
 export type ProjectInput = z.input<typeof projectInputSchema>;

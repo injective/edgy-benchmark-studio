@@ -50,3 +50,46 @@ export const illustrativeGpu: GpuSpec = {
   backplate: true,
   animation: { type: 'turntable', seconds: 10 },
 };
+
+/** What a vision model may report. It never measures millimetres from a photo. */
+export const observationSchema = z.object({
+  fanCount: z.number().int().min(1).max(3).nullable(),
+  fanBlades: z.number().int().min(5).max(15).nullable(),
+  shroudColor: color.nullable(),
+  accentColor: color.nullable(),
+  pcbColor: color.nullable(),
+  backplateColor: color.nullable(),
+  hasBackplate: z.boolean().nullable(),
+  notes: z.string().max(600),
+});
+export type Observation = z.infer<typeof observationSchema>;
+export type Proposal = { spec: GpuSpec; fromPhotos: string[]; assumed: string[]; notes: string };
+
+/** Applies what was seen on top of the current spec and lists what is still assumed. */
+export function propose(base: GpuSpec, seen: Observation): Proposal {
+  const spec = structuredClone(base);
+  const fromPhotos: string[] = [];
+  const assumed = ['lengthMm', 'heightMm', 'thicknessMm', 'fans.diameterMm'];
+  function take<T>(label: string, value: T | null, apply: (value: T) => void) {
+    if (value === null) assumed.push(label);
+    else {
+      apply(value);
+      fromPhotos.push(label);
+    }
+  }
+  take('fans.count', seen.fanCount, (v) => (spec.fans.count = v));
+  take('fans.blades', seen.fanBlades, (v) => (spec.fans.blades = v));
+  take('colors.shroud', seen.shroudColor, (v) => (spec.colors.shroud = v));
+  take('colors.accent', seen.accentColor, (v) => (spec.colors.accent = v));
+  take('colors.pcb', seen.pcbColor, (v) => (spec.colors.pcb = v));
+  take('colors.backplate', seen.backplateColor, (v) => (spec.colors.backplate = v));
+  take('backplate', seen.hasBackplate, (v) => (spec.backplate = v));
+  // A different fan count can need a smaller assumed diameter to fit.
+  const largest = Math.min(
+    (spec.lengthMm - 16) / spec.fans.count - 6,
+    spec.heightMm - 8,
+    spec.fans.diameterMm,
+  );
+  spec.fans.diameterMm = Math.floor(largest);
+  return { spec: gpuSpecSchema.parse(spec), fromPhotos, assumed, notes: seen.notes };
+}

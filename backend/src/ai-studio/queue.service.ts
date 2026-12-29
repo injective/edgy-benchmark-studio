@@ -16,7 +16,8 @@ import { LocalArtifactStore } from '../storage/artifact-store.js';
 import { valid, validId } from './ai-studio.service.js';
 import { AiStudioSettings } from './settings.js';
 
-const { aiProjects, aiJobs, aiJobAttempts, aiJobEvents, aiArtifacts, aiWorkers } = schema;
+const { aiReferences, aiProjects, aiJobs, aiJobAttempts, aiJobEvents, aiArtifacts, aiWorkers } =
+  schema;
 const maxAttempts = 3;
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 type Transaction = Parameters<Parameters<DatabaseService['db']['transaction']>[0]>[0];
@@ -214,6 +215,29 @@ export class QueueService {
         })
         .onConflictDoUpdate({ target: [aiArtifacts.attemptId, aiArtifacts.name], set: stored });
       return { ok: true };
+    });
+  }
+
+  /** Photos of the claimed job's project, for the lease holder only. */
+  references(id: string, body: unknown) {
+    const { leaseToken } = valid(leaseSchema, body);
+    return this.owned(id, leaseToken, async (tx, job) => {
+      const rows = await tx
+        .select()
+        .from(aiReferences)
+        .where(
+          and(eq(aiReferences.projectId, job.projectId), eq(aiReferences.machineId, job.machineId)),
+        )
+        .orderBy(asc(aiReferences.createdAt));
+      const store = new LocalArtifactStore(() => this.settings.artifactRoot);
+      return {
+        references: await Promise.all(
+          rows.map(async (row) => ({
+            view: row.view,
+            content: (await store.get(row.storageKey)).toString('base64'),
+          })),
+        ),
+      };
     });
   }
 

@@ -18,7 +18,7 @@ import type {
   PcVisual,
   PcLibraryKind,
 } from '../../../src/models/pc-preset-libraries.js';
-import type { JobKind, JobState, Role } from '../../../src/models/ai-studio.js';
+import type { JobKind, JobState, ReferenceView, Role } from '../../../src/models/ai-studio.js';
 import type { GpuSpec } from '../../../src/models/scene-spec.js';
 
 export const pcPresetLibraries = pgTable('pc_preset_libraries', {
@@ -274,6 +274,27 @@ export const aiArtifacts = pgTable(
     createdAt: createdAt(),
   },
   (table) => [uniqueIndex('ai_artifacts_attempt_name').on(table.attemptId, table.name)],
+);
+
+export const aiReferences = pgTable(
+  'ai_references',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => aiProjects.id),
+    machineId: uuid('machine_id').notNull(),
+    view: text('view').$type<ReferenceView>().notNull(),
+    mime: text('mime').notNull(),
+    storageKey: text('storage_key').notNull(),
+    bytes: integer('bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index('ai_references_project_index').on(table.projectId, table.createdAt)],
 );
 
 export const aiWorkers = pgTable('ai_workers', {

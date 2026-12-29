@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 
 export class LocalArtifactStore {
@@ -17,6 +17,10 @@ export class LocalArtifactStore {
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, content);
     return { bytes: content.length, sha256: createHash('sha256').update(content).digest('hex') };
+  }
+
+  remove(key: string): Promise<void> {
+    return rm(this.path(key), { force: true });
   }
 
   get(key: string): Promise<Buffer> {

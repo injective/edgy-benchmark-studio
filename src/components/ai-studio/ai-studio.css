@@ -77,3 +77,24 @@
   gap: 12px;
   margin: 0;
 }
+.ai-photos {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-bottom: 12px;
+}
+.ai-studio .ai-photos ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.ai-photos li {
+  display: grid;
+  gap: 4px;
+}
+.ai-studio .ai-photos img {
+  width: 160px;
+  height: 100px;
+  object-fit: contain;
+}

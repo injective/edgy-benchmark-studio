@@ -11,7 +11,7 @@ import { DatabaseService } from '../database/database.service';
 import * as schema from '../database/schema';
 import { localOwner, type Principal } from '../identity/identity';
 import { LocalArtifactStore } from '../storage/artifact-store';
-import { illustrativeGpu } from '../../../src/models/scene-spec';
+import { illustrativeGpu, propose } from '../../../src/models/scene-spec';
 import { demo, runJob, type Client } from '../../../workers/ai/runner';
 import { AiStudioService } from './ai-studio.service';
 import { QueueService } from './queue.service';
@@ -164,6 +164,52 @@ describe('GPU jobs', () => {
     expect(() =>
       queue.artifact(claimed.id, '../x', claimed.leaseToken, Buffer.from('x')),
     ).toThrow();
+  });
+});
+
+describe('reference photos', () => {
+  const jpeg = Buffer.from('ffd8ff00', 'hex');
+
+  it('accepts real images only, stays private and reaches the lease holder', async () => {
+    const project = await studio.createProject(localOwner, { title: 'Card' });
+    const analyze = () => ({
+      kind: 'analyze',
+      idempotencyKey: randomUUID(),
+      spec: illustrativeGpu,
+    });
+    await expect(studio.enqueue(localOwner, project.id, analyze())).rejects.toThrow('photo');
+    await expect(
+      studio.addReference(localOwner, project.id, 'front', Buffer.from('<svg/>')),
+    ).rejects.toThrow('JPEG');
+    const photo = await studio.addReference(localOwner, project.id, 'front', jpeg);
+    await expect(studio.reference(stranger, photo.id)).rejects.toThrow('not found');
+    await expect(studio.removeReference(stranger, photo.id)).rejects.toThrow('not found');
+    await studio.enqueue(localOwner, project.id, analyze());
+    const claimed = (await queue.claim({ machineId }))!;
+    expect(await queue.references(claimed.id, { leaseToken: claimed.leaseToken })).toEqual({
+      references: [{ view: 'front', content: jpeg.toString('base64') }],
+    });
+    await studio.removeReference(localOwner, photo.id);
+    expect(await studio.listReferences(localOwner, project.id)).toEqual([]);
+  });
+
+  it('marks what was not seen as assumed and keeps the card buildable', () => {
+    const proposal = propose(
+      { ...illustrativeGpu, lengthMm: 240 },
+      {
+        fanCount: 3,
+        fanBlades: null,
+        shroudColor: '#ffffff',
+        accentColor: null,
+        pcbColor: null,
+        backplateColor: null,
+        hasBackplate: null,
+        notes: '',
+      },
+    );
+    expect(proposal.spec.fans).toEqual({ count: 3, diameterMm: 68, blades: 9 });
+    expect(proposal.fromPhotos).toEqual(['fans.count', 'colors.shroud']);
+    expect(proposal.assumed).toContain('lengthMm');
   });
 });
 

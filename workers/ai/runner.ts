@@ -5,10 +5,12 @@ export type Client = {
   send: (path: string, body: unknown) => Promise<any>;
   upload: (path: string, leaseToken: string, content: Buffer) => Promise<unknown>;
 };
+export type Photo = { view: string; content: string };
 export type Execute = (
   job: ClaimedJob,
   context: {
     signal: AbortSignal;
+    photos: () => Promise<Photo[]>;
     report: (stage: (typeof workerStages)[number], progress: number, message: string) => void;
   },
 ) => Promise<{ name: string; content: Buffer }[]>;
@@ -61,6 +63,8 @@ export async function runJob(job: ClaimedJob, client: Client, execute: Execute) 
     try {
       files = await execute(job, {
         signal: controller.signal,
+        photos: async () =>
+          (await client.send(path('references'), { leaseToken })).references as Photo[],
         report: (stage, progress, message) => {
           if (!message && progress - lastProgress < 5) return;
           lastProgress = progress;

@@ -1,5 +1,6 @@
 import '../../backend/src/config/environment';
 import { renderGpu } from './blender';
+import { analyzePhotos } from './vision';
 import { demo, runJob, type Client } from './runner';
 
 const { AI_WORKER_TOKEN: token, AI_MACHINE_ID: machineId } = process.env;
@@ -39,7 +40,11 @@ for (;;) {
       await runJob(
         job,
         client,
-        job.kind === 'demo' ? demo(Number(process.env.AI_DEMO_STEP_MS) || 2000) : renderGpu,
+        job.kind === 'demo'
+          ? demo(Number(process.env.AI_DEMO_STEP_MS) || 2000)
+          : job.kind === 'analyze'
+            ? analyzePhotos
+            : renderGpu,
       );
     else await new Promise((done) => setTimeout(done, 2000));
   } catch (error) {

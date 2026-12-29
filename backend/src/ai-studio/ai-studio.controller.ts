@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   HttpCode,
@@ -37,6 +38,23 @@ export class AiStudioController {
   @Post('projects')
   createProject(@Body() body: unknown) {
     return this.studio.createProject(localOwner, body);
+  }
+  @Get('projects/:id/references')
+  references(@Param('id') id: string) {
+    return this.studio.listReferences(localOwner, id);
+  }
+  @Post('projects/:id/references')
+  addReference(@Param('id') id: string, @Headers('x-view') view: string, @Body() content: unknown) {
+    return this.studio.addReference(localOwner, id, view, content);
+  }
+  @Get('references/:id')
+  async reference(@Param('id') id: string) {
+    const { mime, content } = await this.studio.reference(localOwner, id);
+    return new StreamableFile(content, { type: mime });
+  }
+  @Delete('references/:id')
+  removeReference(@Param('id') id: string) {
+    return this.studio.removeReference(localOwner, id);
   }
   @Get('projects/:id/jobs')
   jobs(@Param('id') id: string) {
@@ -101,6 +119,11 @@ export class WorkerController {
     @Body() content: unknown,
   ) {
     return this.queue.artifact(id, name, token, content);
+  }
+  @Post('jobs/:id/references')
+  @HttpCode(200)
+  references(@Param('id') id: string, @Body() body: unknown) {
+    return this.queue.references(id, body);
   }
   @Post('jobs/:id/complete')
   @HttpCode(200)

@@ -1,9 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   isFinished,
   jobInputSchema,
+  maxReferenceBytes,
+  maxReferences,
+  referenceViewSchema,
   projectInputSchema,
   retrySchema,
   type AiStatus,
@@ -14,7 +18,8 @@ import { requireAccess, type Principal } from '../identity/identity.js';
 import { LocalArtifactStore } from '../storage/artifact-store.js';
 import { AiStudioSettings } from './settings.js';
 
-const { aiProjects, aiJobs, aiJobEvents, aiArtifacts, aiJobAttempts, aiWorkers } = schema;
+const { aiReferences, aiProjects, aiJobs, aiJobEvents, aiArtifacts, aiJobAttempts, aiWorkers } =
+  schema;
 
 export function valid<T extends z.ZodType>(type: T, value: unknown): z.output<T> {
   const result = type.safeParse(value);
@@ -109,6 +114,81 @@ export class AiStudioService {
     return job;
   }
 
+  private get store() {
+    return new LocalArtifactStore(() => this.settings.artifactRoot);
+  }
+
+  async listReferences(principal: Principal, projectId: string) {
+    requireAccess(principal, 'read');
+    await this.project(principal, projectId);
+    return this.database.db
+      .select({ id: aiReferences.id, view: aiReferences.view, bytes: aiReferences.bytes })
+      .from(aiReferences)
+      .where(eq(aiReferences.projectId, projectId))
+      .orderBy(asc(aiReferences.createdAt));
+  }
+
+  async addReference(principal: Principal, projectId: string, view: unknown, content: unknown) {
+    requireAccess(principal, 'write');
+    const side = valid(referenceViewSchema, view);
+    if (!Buffer.isBuffer(content) || !content.length || content.length > maxReferenceBytes)
+      throw new BadRequestException('Send a JPEG or PNG photo up to 3 MB.');
+    // Trust the bytes, not the file name or the declared type.
+    const mime =
+      content.subarray(0, 3).toString('hex') === 'ffd8ff'
+        ? 'image/jpeg'
+        : content.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
+          ? 'image/png'
+          : null;
+    if (!mime) throw new BadRequestException('Only JPEG and PNG photos are accepted.');
+    await this.project(principal, projectId);
+    if ((await this.listReferences(principal, projectId)).length >= maxReferences)
+      throw new BadRequestException(`A project holds at most ${maxReferences} photos.`);
+    const id = randomUUID();
+    const key = [principal.workspaceId, projectId, 'references', id].join('/');
+    const stored = await this.store.put(key, content);
+    await this.database.db.insert(aiReferences).values({
+      ...stored,
+      id,
+      mime,
+      projectId,
+      view: side,
+      storageKey: key,
+      workspaceId: principal.workspaceId,
+      machineId: this.settings.machineId,
+    });
+    return { id, view: side, bytes: stored.bytes };
+  }
+
+  private async referenceRow(principal: Principal, id: string) {
+    const [row] = await this.database.db
+      .select()
+      .from(aiReferences)
+      .where(
+        and(
+          eq(aiReferences.id, validId(id)),
+          eq(aiReferences.workspaceId, principal.workspaceId),
+          eq(aiReferences.machineId, this.settings.machineId),
+        ),
+      );
+    if (!row) throw new NotFoundException('Photo not found.');
+    return row;
+  }
+
+  async reference(principal: Principal, id: string) {
+    requireAccess(principal, 'read');
+    const row = await this.referenceRow(principal, id);
+    return { mime: row.mime, content: await this.store.get(row.storageKey) };
+  }
+
+  async removeReference(principal: Principal, id: string) {
+    requireAccess(principal, 'write');
+    const row = await this.referenceRow(principal, id);
+    await this.database.db.delete(aiReferences).where(eq(aiReferences.id, row.id));
+    await this.store.remove(row.storageKey);
+    return { ok: true };
+  }
+
   async listJobs(principal: Principal, projectId: string) {
     requireAccess(principal, 'read');
     await this.project(principal, projectId);
@@ -124,6 +204,8 @@ export class AiStudioService {
     requireAccess(principal, 'write');
     const input = valid(jobInputSchema, body);
     await this.project(principal, projectId);
+    if (input.kind === 'analyze' && !(await this.listReferences(principal, projectId)).length)
+      throw new BadRequestException('Add at least one photo first.');
     const [created] = await this.database.db
       .insert(aiJobs)
       .values({
@@ -213,7 +295,6 @@ export class AiStudioService {
         ),
       );
     if (!artifact) throw new NotFoundException('Artifact not found.');
-    const store = new LocalArtifactStore(() => this.settings.artifactRoot);
-    return { name: artifact.name, content: await store.get(artifact.key) };
+    return { name: artifact.name, content: await this.store.get(artifact.key) };
   }
 }

@@ -43,6 +43,13 @@
       "when": 1798579969755,
       "tag": "0005_brave_dragon_lord",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798581846896,
+      "tag": "0006_dry_kang",
+      "breakpoints": true
     }
   ]
 }

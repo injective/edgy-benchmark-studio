@@ -16,6 +16,8 @@ Neon CLI setup is also supported: `neon deploy` writes `.env.local`; the backend
 
 Needs a local PostgreSQL on `127.0.0.1:5432`. Run `npm run ai:setup` once (creates `.env.local-ai`, the `edgy_local` database and its tables), then `npm run start:local-ai` and open [AI 3D Studio](http://127.0.0.1:5173/ai-studio). This profile never reads the Neon settings, so the test library is empty while it runs. With plain `npm start` the AI workspace is disabled. Edit the card description (JSON, millimetres), choose **Build preview**, check the four views, then **Render video from this preview** for a 10-second 720p MP4 (`animation.type`: `turntable` or `exploded`). Needs Blender (`BLENDER_BIN` overrides the macOS path) and `ffmpeg`. The card is a generic illustrative template, not a specific product.
 
+Optionally add up to 8 JPEG or PNG photos and press **Describe from photos**: a local Ollama model (`AI_MODEL`, default `muse-glimmer:30b-mlx`) proposes fan count and colors. Millimetres are never measured from photos; check them by hand.
+
 ## Chart settings and export
 
 The benchmark editor keeps **Export graphics** visible in the right panel. Click **Chart settings** above it to open a wide settings window:

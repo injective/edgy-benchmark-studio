@@ -1,5 +1,13 @@
-import type { AiJob, AiJobDetails, AiProject, AiStatus, ProjectInput } from '../models/ai-studio';
-import type { GpuSpec } from '../models/scene-spec';
+import type {
+  AiJob,
+  AiJobDetails,
+  AiProject,
+  AiStatus,
+  ProjectInput,
+  AiReference,
+  ReferenceView,
+} from '../models/ai-studio';
+import type { GpuSpec, Proposal } from '../models/scene-spec';
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api/ai-studio/${path}`, {
@@ -34,6 +42,28 @@ export const aiStudioApi = {
       spec,
       idempotencyKey: crypto.randomUUID(),
     }),
+  analyze: (projectId: string, spec: GpuSpec) =>
+    request<AiJob>(`projects/${projectId}/jobs`, {
+      kind: 'analyze',
+      spec,
+      idempotencyKey: crypto.randomUUID(),
+    }),
+  references: (projectId: string) => request<AiReference[]>(`projects/${projectId}/references`),
+  addReference: async (projectId: string, view: ReferenceView, photo: Blob) => {
+    const response = await fetch(`/api/ai-studio/projects/${projectId}/references`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', 'x-view': view },
+      body: photo,
+    });
+    if (!response.ok)
+      throw new Error((await response.json().catch(() => null))?.message ?? 'Upload failed.');
+  },
+  removeReference: async (id: string) => {
+    const response = await fetch(`/api/ai-studio/references/${id}`, { method: 'DELETE' });
+    if (!response.ok) throw new Error('Could not remove the photo.');
+  },
+  referenceUrl: (id: string) => `/api/ai-studio/references/${id}`,
+  proposal: (artifactId: string) => request<Proposal>(`artifacts/${artifactId}`),
   cancel: (id: string) => request<AiJob>(`jobs/${id}/cancel`, {}),
   retry: (id: string) =>
     request<AiJob>(`jobs/${id}/retry`, { idempotencyKey: crypto.randomUUID() }),

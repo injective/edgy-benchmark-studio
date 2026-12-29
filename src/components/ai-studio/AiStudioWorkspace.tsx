@@ -1,12 +1,19 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { AiJobDetails, AiProject, AiStatus } from '../../models/ai-studio';
+import { ReferencePhotos } from './ReferencePhotos';
+import { ProposalCard } from './ProposalCard';
 import { isFinished } from '../../models/ai-studio';
 import { gpuSpecSchema, illustrativeGpu } from '../../models/scene-spec';
 import { aiStudioApi } from '../../state/ai-studio-api';
 import './ai-studio.css';
 
 const empty = { title: '', vendor: '', model: '', brief: '' };
-const kinds = { demo: 'Queue check', gpu_preview: 'Preview', gpu_render: 'Video' };
+const kinds = {
+  demo: 'Queue check',
+  analyze: 'Photo analysis',
+  gpu_preview: 'Preview',
+  gpu_render: 'Video',
+};
 const message = (error: unknown) => (error instanceof Error ? error.message : 'Request failed.');
 
 function readSpec(text: string) {
@@ -165,6 +172,14 @@ export function AiStudioWorkspace({ active }: { active: boolean }) {
               ? 'Worker online'
               : 'Worker offline. Jobs stay queued until it starts.'}
           </p>
+          {selected && (
+            <ReferencePhotos
+              key={selected}
+              projectId={selected}
+              disabled={busy || !spec.data}
+              onAnalyze={() => void act(() => aiStudioApi.analyze(selected, spec.data!))}
+            />
+          )}
           <label>
             Card description (JSON, millimetres)
             <textarea
@@ -215,6 +230,15 @@ export function AiStudioWorkspace({ active }: { active: boolean }) {
                   />
                 ) : null,
               )}
+              {job.artifacts
+                .filter((artifact) => artifact.name === 'proposal.json')
+                .map((artifact) => (
+                  <ProposalCard
+                    key={artifact.id}
+                    artifactId={artifact.id}
+                    onUse={(next) => setSpecText(JSON.stringify(next, null, 2))}
+                  />
+                ))}
               <p className="ai-files">
                 {job.artifacts.map((artifact) => (
                   <a key={artifact.id} href={aiStudioApi.artifactUrl(artifact.id)} download>
