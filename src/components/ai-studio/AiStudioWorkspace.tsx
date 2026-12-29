@@ -3,7 +3,7 @@ import type { AiJobDetails, AiProject, AiStatus } from '../../models/ai-studio';
 import { ReferencePhotos } from './ReferencePhotos';
 import { ProposalCard } from './ProposalCard';
 import { isFinished } from '../../models/ai-studio';
-import { gpuSpecSchema, illustrativeGpu } from '../../models/scene-spec';
+import { gpuSpecSchema, illustrativeGpu, xfxDualFanGpu } from '../../models/scene-spec';
 import { aiStudioApi } from '../../state/ai-studio-api';
 import './ai-studio.css';
 
@@ -180,6 +180,23 @@ export function AiStudioWorkspace({ active }: { active: boolean }) {
               onAnalyze={() => void act(() => aiStudioApi.analyze(selected, spec.data!))}
             />
           )}
+          <div className="ai-presets">
+            {(
+              [
+                ['Triple-fan template', illustrativeGpu],
+                ['XFX dual-fan template', xfxDualFanGpu],
+              ] as const
+            ).map(([name, preset]) => (
+              <button
+                key={name}
+                type="button"
+                className="secondary"
+                onClick={() => setSpecText(JSON.stringify(preset, null, 2))}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
           <label>
             Card description (JSON, millimetres)
             <textarea

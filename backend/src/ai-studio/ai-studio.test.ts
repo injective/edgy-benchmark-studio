@@ -11,7 +11,12 @@ import { DatabaseService } from '../database/database.service';
 import * as schema from '../database/schema';
 import { localOwner, type Principal } from '../identity/identity';
 import { LocalArtifactStore } from '../storage/artifact-store';
-import { illustrativeGpu, propose } from '../../../src/models/scene-spec';
+import {
+  gpuSpecSchema,
+  illustrativeGpu,
+  propose,
+  xfxDualFanGpu,
+} from '../../../src/models/scene-spec';
 import { demo, runJob, type Client } from '../../../workers/ai/runner';
 import { AiStudioService } from './ai-studio.service';
 import { QueueService } from './queue.service';
@@ -164,6 +169,26 @@ describe('GPU jobs', () => {
     expect(() =>
       queue.artifact(claimed.id, '../x', claimed.leaseToken, Buffer.from('x')),
     ).toThrow();
+  });
+});
+
+describe('card layout', () => {
+  it('validates custom fan positions and drops them when the fan count changes', () => {
+    expect(() => gpuSpecSchema.parse(xfxDualFanGpu)).not.toThrow();
+    const overlapping = { ...xfxDualFanGpu.fans, positions: [0.4, 0.5] };
+    expect(gpuSpecSchema.safeParse({ ...xfxDualFanGpu, fans: overlapping }).success).toBe(false);
+    const seen = {
+      fanCount: 3,
+      fanBlades: null,
+      shroudColor: null,
+      accentColor: null,
+      pcbColor: null,
+      backplateColor: null,
+      hasBackplate: null,
+      notes: '',
+    };
+    expect(propose(xfxDualFanGpu, seen).spec.fans.positions).toBeUndefined();
+    expect(propose(xfxDualFanGpu, { ...seen, fanCount: 2 }).spec.fans.positions).toHaveLength(2);
   });
 });
 

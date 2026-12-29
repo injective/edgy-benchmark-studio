@@ -134,13 +134,33 @@ assembly = collection('GPU')
 card = empty('card', assembly)
 groups = {name: empty(name, assembly, card) for name in
           ('fans', 'shroud', 'heatsink', 'pcb', 'backplate', 'bracket')}
-spacing = (L - 0.016) / fans['count']
-centers = [spacing * (i - (fans['count'] - 1) / 2) for i in range(fans['count'])]
+if fans.get('positions'):
+    centers = [-L / 2 + position * L for position in fans['positions']]
+else:
+    spacing = (L - 0.016) / fans['count']
+    centers = [spacing * (i - (fans['count'] - 1) / 2) for i in range(fans['count'])]
 front = -T / 2
+corner = spec.get('cornerRadiusMm', 1.5) * MM
+
+
+def rounded_plate(name, width, height, depth, radius, location, mat, group, parent):
+    """A plate in the XZ plane with rounded corners, extruded along Y."""
+    radius = max(radius, 0.0005)
+    outline = []
+    for cx, cz, start in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)):
+        for step in range(9):
+            angle = math.radians(start + step * 90 / 8)
+            outline.append((cx * (width / 2 - radius) + radius * math.cos(angle),
+                            cz * (height / 2 - radius) + radius * math.sin(angle)))
+    n = len(outline)
+    verts = [(x, y, z) for y in (-depth / 2, depth / 2) for x, z in outline]
+    faces = [tuple(range(n)), tuple(reversed(range(n, 2 * n)))]
+    faces += [(i, n + i, n + (i + 1) % n, (i + 1) % n) for i in range(n)]
+    return mesh_object(name, verts, faces, mat, group, parent, location)
 
 # Shroud: a plate with real openings for the fans, plus rails and accent strips.
-plate = box('shroud_front', (L, T * 0.3, H), (0, front + T * 0.15, 0), M['shroud'], assembly,
-            groups['shroud'])
+plate = rounded_plate('shroud_front', L, H, T * 0.3, corner, (0, front + T * 0.15, 0),
+                      M['shroud'], assembly, groups['shroud'])
 for index, x in enumerate(centers):
     cutter = disc(f'cutter{index}', R + 0.003, T, (x, front + T * 0.15, 0), M['shroud'], assembly,
                   None)
@@ -154,30 +174,50 @@ for obj in [o for o in bpy.data.objects if o.name.startswith('cutter')]:
 bevel = plate.modifiers.new('bevel', 'BEVEL')
 bevel.width, bevel.segments, bevel.limit_method = 0.0015, 2, 'ANGLE'
 for index, x in enumerate(centers):
-    disc(f'fan_trim{index + 1}', R + 0.006, 0.002, (x, front - 0.001, 0), M['accent'], assembly,
+    disc(f'fan_trim{index + 1}', R + 0.0045, 0.0016, (x, front - 0.0008, 0), M['accent'], assembly,
          groups['shroud'], inner=R + 0.003)
 for side in (-1, 1):
     box(f'shroud_rail{side}', (L * 0.92, T * 0.34, 0.004), (0, front + T * 0.45, side * (H / 2 - 0.002)),
         M['shroud'], assembly, groups['shroud'], 0.001)
-    box(f'accent_strip{side}', (L * 0.3, 0.003, 0.005), (side * L * 0.28, front - 0.001, side * (H / 2 - 0.006)),
-        M['accent'], assembly, groups['shroud'], 0.0008)
+    if spec.get('accentStrips', True):
+        box(f'accent_strip{side}', (L * 0.3, 0.003, 0.005),
+            (side * L * 0.28, front - 0.001, side * (H / 2 - 0.006)), M['accent'], assembly,
+            groups['shroud'], 0.0008)
+
+brand = spec.get('brand')
+if brand:
+    curve = bpy.data.curves.new('brand', 'FONT')
+    curve.body = brand['text']
+    curve.align_x, curve.align_y = 'CENTER', 'CENTER'
+    curve.size, curve.shear, curve.offset = 1, 0.35, 0.018
+    curve.extrude = 0.0006
+    curve.materials.append(material('brand', '#08080a', 0.4, 0.2))
+    label = bpy.data.objects.new('brand_text', curve)
+    link(label, assembly, groups['shroud'])
+    bpy.context.view_layer.update()
+    # Stretched across the card height and read from the bracket side, like a vertical card.
+    wide, tall = label.dimensions.x, label.dimensions.y
+    label.scale = (H * 0.72 / wide, L * 0.085 / tall, 1)
+    label.rotation_euler = (math.radians(90), math.radians(90), 0)
+    label.location = (-L / 2 + brand['position'] * L, front - 0.0007, 0)
 
 # Fans: each is its own assembly that spins around Y.
 rotors = []
 for index, x in enumerate(centers):
     rotor = empty(f'fan{index + 1}', assembly, groups['fans'], (x, front + T * 0.14, 0))
     rotors.append(rotor)
-    disc(f'fan{index + 1}_hub', R * 0.3, T * 0.18, (0, 0, 0), M['fan'], assembly, rotor)
-    disc(f'fan{index + 1}_cap', R * 0.2, 0.002, (0, -T * 0.1, 0), M['metal'], assembly, rotor)
+    disc(f'fan{index + 1}_hub', R * 0.34, T * 0.18, (0, 0, 0), M['fan'], assembly, rotor)
+    disc(f'fan{index + 1}_cap', R * 0.33, 0.002, (0, -T * 0.1, 0), M['metal'], assembly, rotor)
+    disc(f'fan{index + 1}_label', R * 0.27, 0.001, (0, -T * 0.1 - 0.0016, 0), M['fan'], assembly, rotor)
     disc(f'fan{index + 1}_ring', R, T * 0.08, (0, 0, 0), M['fan'], assembly, rotor, inner=R * 0.94)
     step = 2 * math.pi / fans['blades']
     for blade in range(fans['blades']):
-        verts, faces, rows = [], [], 8
+        verts, faces, rows = [], [], 24
         for row in range(rows + 1):
             t = row / rows
             radius = R * (0.28 + 0.67 * t)
-            angle = blade * step + 0.55 * t
-            half = step * 0.36 * (1 - 0.15 * t)
+            angle = blade * step + 0.32 * t * t + 0.08 * t
+            half = step * (0.18 + 0.23 * math.sin(math.pi / 2 * min(t * 1.4, 1)))
             for side, depth in ((-1, -0.055), (1, 0.055)):
                 a = angle + side * half
                 verts.append((radius * math.cos(a), depth * T, radius * math.sin(a)))
@@ -185,6 +225,7 @@ for index, x in enumerate(centers):
             a = row * 2
             faces.append((a, a + 1, a + 3, a + 2))
         obj = mesh_object(f'fan{index + 1}_blade{blade + 1}', verts, faces, M['fan'], assembly, rotor)
+        obj.data.polygons.foreach_set('use_smooth', [True] * len(obj.data.polygons))
         obj.modifiers.new('solid', 'SOLIDIFY').thickness = 0.0009
 
 # Heatsink: thin fins and heat pipes.
@@ -212,8 +253,8 @@ box('power_connector', (0.026, 0.01, 0.009), (L * 0.2, pcb_y - 0.004, H * 0.46),
     assembly, groups['pcb'], 0.001)
 
 if spec['backplate']:
-    box('backplate_plate', (L * 0.97, 0.003, H * 0.97), (0, T / 2 - 0.0015, 0), M['backplate'],
-        assembly, groups['backplate'], 0.0012)
+    rounded_plate('backplate_plate', L * 0.97, H * 0.97, 0.003, corner, (0, T / 2 - 0.0015, 0),
+                  M['backplate'], assembly, groups['backplate'])
     boxes('backplate_slots', [((0.004, 0.0008, H * 0.34), (L * 0.22 + i * 0.012, T / 2 + 0.0004, H * 0.18))
                               for i in range(7)], M['chip'], assembly, groups['backplate'])
     box('backplate_badge', (L * 0.2, 0.001, 0.008), (-L * 0.18, T / 2 + 0.0005, -H * 0.2), M['accent'],
@@ -285,10 +326,10 @@ def frame_camera(spread):
     aim(camera, (0, -distance * math.cos(elevation), distance * math.sin(elevation)))
 
 
-for name, position, energy, size in (('key', (-0.5, -0.6, 0.6), 9, 0.5),
-                                     ('fill', (0.7, -0.4, 0.1), 3.5, 0.8),
-                                     ('rim', (0.2, 0.6, 0.5), 8, 0.3),
-                                     ('back', (-0.4, 0.7, 0.0), 4, 0.5)):
+for name, position, energy, size in (('key', (-0.5, -0.6, 0.6), 14, 0.5),
+                                     ('fill', (0.7, -0.4, 0.1), 7, 0.8),
+                                     ('rim', (0.2, 0.6, 0.5), 12, 0.3),
+                                     ('back', (-0.4, 0.7, 0.0), 8, 0.5)):
     light = bpy.data.lights.new(name, 'AREA')
     light.energy, light.size = energy, size
     obj = bpy.data.objects.new(name, light)
@@ -298,7 +339,7 @@ world = bpy.data.worlds.new('studio')
 scene.world = world
 world.use_nodes = True
 background = world.node_tree.nodes['Background']
-background.inputs['Color'].default_value = (*linear('#1c2a30'), 1)
+background.inputs['Color'].default_value = (*linear('#43555d'), 1)
 
 scene.render.engine = 'BLENDER_EEVEE'
 scene.render.resolution_x, scene.render.resolution_y = 1280, 720

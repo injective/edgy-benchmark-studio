@@ -12,7 +12,18 @@ export const gpuSpecSchema = z
       count: z.number().int().min(1).max(3),
       diameterMm: z.number().min(60).max(120),
       blades: z.number().int().min(5).max(15),
+      /** Fan centres as fractions of the length from the bracket end; evenly spaced if absent. */
+      positions: z.array(z.number().min(0).max(1)).max(3).optional(),
     }),
+    /** Name embossed on the shroud. Only drawn as text geometry. */
+    brand: z
+      .strictObject({
+        text: z.string().regex(/^[A-Za-z0-9 -]{1,12}$/, 'Use up to 12 letters or digits.'),
+        position: z.number().min(0.05).max(0.95),
+      })
+      .optional(),
+    accentStrips: z.boolean().optional(),
+    cornerRadiusMm: z.number().min(0).max(30).optional(),
     colors: z.strictObject({
       shroud: color,
       accent: color,
@@ -31,8 +42,41 @@ export const gpuSpecSchema = z
   })
   .refine((spec) => spec.fans.diameterMm <= spec.heightMm - 8, {
     message: 'The fans do not fit the card height.',
-  });
+  })
+  .refine(
+    ({ fans, lengthMm }) => {
+      if (!fans.positions) return true;
+      const centers = fans.positions.map((position) => position * lengthMm);
+      const radius = fans.diameterMm / 2 + 3;
+      return (
+        centers.length === fans.count &&
+        centers.every((x) => x >= radius && x <= lengthMm - radius) &&
+        centers.every((x, index) => !index || x - centers[index - 1] >= fans.diameterMm + 6)
+      );
+    },
+    { message: 'Fan positions must match the count, ascend and not overlap.' },
+  );
 export type GpuSpec = z.infer<typeof gpuSpecSchema>;
+
+/** Dual-fan XFX proportions estimated by eye from one front photo. Millimetres are not measured. */
+export const xfxDualFanGpu: GpuSpec = {
+  lengthMm: 315,
+  heightMm: 125,
+  thicknessMm: 55,
+  fans: { count: 2, diameterMm: 108, blades: 11, positions: [0.26, 0.68] },
+  brand: { text: 'XFX', position: 0.905 },
+  accentStrips: false,
+  cornerRadiusMm: 9,
+  colors: {
+    shroud: '#2a2b2e',
+    accent: '#c8c8c8',
+    pcb: '#0f4a2c',
+    backplate: '#26272b',
+    metal: '#b8bcc2',
+  },
+  backplate: true,
+  animation: { type: 'turntable', seconds: 10 },
+};
 
 /** A generic triple-fan card. Illustrative, not the dimensions of any real product. */
 export const illustrativeGpu: GpuSpec = {
@@ -77,7 +121,10 @@ export function propose(base: GpuSpec, seen: Observation): Proposal {
       fromPhotos.push(label);
     }
   }
-  take('fans.count', seen.fanCount, (v) => (spec.fans.count = v));
+  take('fans.count', seen.fanCount, (v) => {
+    if (v !== spec.fans.count) delete spec.fans.positions;
+    spec.fans.count = v;
+  });
   take('fans.blades', seen.fanBlades, (v) => (spec.fans.blades = v));
   take('colors.shroud', seen.shroudColor, (v) => (spec.colors.shroud = v));
   take('colors.accent', seen.accentColor, (v) => (spec.colors.accent = v));
