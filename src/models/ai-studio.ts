@@ -1,0 +1,80 @@
+// Browser-safe contracts shared by the UI, the API and the worker.
+import { z } from 'zod';
+
+export const activeStates = [
+  'planning',
+  'researching',
+  'analyzing',
+  'generating',
+  'building_scene',
+  'previewing',
+  'qa',
+  'rendering',
+  'cancel_requested',
+] as const;
+export const workerStages = [
+  'planning',
+  'researching',
+  'analyzing',
+  'generating',
+  'building_scene',
+  'previewing',
+  'qa',
+  'rendering',
+] as const;
+export const jobStates = ['queued', ...activeStates, 'completed', 'cancelled', 'failed'] as const;
+export type JobState = (typeof jobStates)[number];
+export type JobKind = 'demo';
+export type Role = 'viewer' | 'editor' | 'admin' | 'owner';
+
+export const isActive = (state: JobState) => (activeStates as readonly string[]).includes(state);
+export const isFinished = (state: JobState) =>
+  state === 'completed' || state === 'cancelled' || state === 'failed';
+
+export const projectInputSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  vendor: z.string().trim().max(80).default(''),
+  model: z.string().trim().max(120).default(''),
+  brief: z.string().trim().max(2000).default(''),
+});
+export const jobInputSchema = z.object({
+  kind: z.literal('demo'),
+  idempotencyKey: z.uuid(),
+});
+export const claimSchema = z.object({ machineId: z.uuid() });
+export const leaseSchema = z.object({ leaseToken: z.string().length(64) });
+export const progressSchema = leaseSchema.extend({
+  stage: z.enum(workerStages),
+  progress: z.number().int().min(0).max(100).nullable(),
+  message: z.string().max(300),
+});
+export const artifactSchema = leaseSchema.extend({
+  name: z.enum(['spec.json', 'manifest.json']),
+  content: z.base64().max(1_400_000),
+});
+export const failureSchema = leaseSchema.extend({ error: z.string().max(500) });
+
+export type ProjectInput = z.input<typeof projectInputSchema>;
+export type AiProject = z.output<typeof projectInputSchema> & { id: string; createdAt: string };
+export type AiJob = {
+  id: string;
+  projectId: string;
+  state: JobState;
+  progress: number | null;
+  attempts: number;
+  error: string | null;
+  createdAt: string;
+};
+export type AiJobDetails = AiJob & {
+  events: { sequence: number; message: string; createdAt: string }[];
+  artifacts: { id: string; name: string; bytes: number }[];
+};
+export type AiStatus = { enabled: boolean; workerOnline: boolean };
+export type ClaimedJob = {
+  id: string;
+  projectId: string;
+  kind: JobKind;
+  leaseToken: string;
+  leaseSeconds: number;
+  project: { title: string; vendor: string; model: string; brief: string };
+};

@@ -12,6 +12,10 @@ The library API runs locally on port 4175. Vite forwards `/api/library` to it an
 
 Neon CLI setup is also supported: `neon deploy` writes `.env.local`; the backend reads it before `.env` and accepts `DATABASE_URL_UNPOOLED` for migrations. This checkout has already been connected and migrated. With Vite and the library API running, `npm run check:cloud` verifies real cloud writes and cleans up its own temporary test data.
 
+## AI 3D Studio (local prototype)
+
+Needs a local PostgreSQL on `127.0.0.1:5432`. Run `npm run ai:setup` once (creates `.env.local-ai`, the `edgy_local` database and its tables), then `npm run start:local-ai` and open [AI 3D Studio](http://127.0.0.1:5173/ai-studio). This profile never reads the Neon settings, so the test library is empty while it runs. With plain `npm start` the AI workspace is disabled. Jobs are currently a **demo** that exercises the queue; no 3D model is generated yet.
+
 ## Chart settings and export
 
 The benchmark editor keeps **Export graphics** visible in the right panel. Click **Chart settings** above it to open a wide settings window:

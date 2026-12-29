@@ -12,7 +12,7 @@ export class ApiErrorFilter implements ExceptionFilter {
     // Database errors may contain SQL, connection credentials or test data.
     response.status(503).json({
       message:
-        'The library database is unavailable. Check the Neon connection and run npm run db:migrate.',
+        'The database is unavailable. Check the connection and run the migrations (see README).',
     });
   }
 }

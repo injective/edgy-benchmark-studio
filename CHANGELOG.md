@@ -1,5 +1,10 @@
 # Changelog
 
+## AI 3D Studio foundation — 2026-12-29
+
+- Add the `/ai-studio` workspace, a local database profile, migration 0004, a durable job queue with leases, a demo worker and local artifact storage.
+- Fix the renderer failing to start when `dist/` exists.
+
 ## Square corners throughout the studio — 2026-12-03
 
 - Remove rounded corners from panels, buttons, fields, dialogs, badges, palettes and mobile layouts. Use square native slider handles and color swatches.

@@ -1,0 +1,142 @@
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { PGlite } from '@electric-sql/pglite';
+import { drizzle } from 'drizzle-orm/pglite';
+import { eq } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { assertLoopbackDatabase } from '../config/environment';
+import { DatabaseService } from '../database/database.service';
+import * as schema from '../database/schema';
+import { localOwner, type Principal } from '../identity/identity';
+import { LocalArtifactStore } from '../storage/artifact-store';
+import { runJob, type Send } from '../../../workers/ai/runner';
+import { AiStudioService } from './ai-studio.service';
+import { QueueService } from './queue.service';
+import { AiStudioSettings } from './settings';
+
+const machineId = '00000000-0000-4000-8000-0000000000aa';
+const stranger: Principal = {
+  userId: '00000000-0000-4000-8000-0000000000b1',
+  workspaceId: '00000000-0000-4000-8000-0000000000b2',
+  role: 'owner',
+};
+let db: ReturnType<typeof drizzle<typeof schema>>;
+let studio: AiStudioService;
+let queue: QueueService;
+let root: string;
+
+beforeEach(async () => {
+  const postgres = new PGlite();
+  for (const file of readdirSync('backend/migrations')
+    .filter((file) => file.endsWith('.sql'))
+    .sort())
+    await postgres.exec(readFileSync(`backend/migrations/${file}`, 'utf8'));
+  db = drizzle(postgres, { schema });
+  root = mkdtempSync(join(tmpdir(), 'edgy-ai-'));
+  const database = { db, configured: true } as unknown as DatabaseService;
+  const settings = {
+    enabled: true,
+    machineId,
+    artifactRoot: root,
+    leaseSeconds: 30,
+  } as AiStudioSettings;
+  studio = new AiStudioService(database, settings);
+  queue = new QueueService(database, settings);
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+async function queued() {
+  const project = await studio.createProject(localOwner, { title: 'Demo GPU' });
+  const job = await studio.enqueue(localOwner, project.id, {
+    kind: 'demo',
+    idempotencyKey: randomUUID(),
+  });
+  return { project, job };
+}
+const expire = () => db.update(schema.aiJobAttempts).set({ leaseUntil: new Date(0) });
+const send: Send = async (path, body) => {
+  const [, id, action] = path.split('/');
+  const method = action === 'artifacts' ? 'artifact' : (action as 'heartbeat');
+  return queue[method](id, body);
+};
+
+describe('AI Studio queue', () => {
+  it('runs a job through the fake worker and publishes its artifact', async () => {
+    const { job } = await queued();
+    await runJob((await queue.claim({ machineId }))!, send, 1);
+    const done = await studio.getJob(localOwner, job.id);
+    expect(done).toMatchObject({ state: 'completed', progress: 100 });
+    const file = await studio.artifact(localOwner, done.artifacts[0].id);
+    expect(JSON.parse(file.content.toString()).project.title).toBe('Demo GPU');
+  });
+
+  it('hides records and files from another workspace and keeps viewers read-only', async () => {
+    const { project, job } = await queued();
+    await runJob((await queue.claim({ machineId }))!, send, 1);
+    const [artifact] = (await studio.getJob(localOwner, job.id)).artifacts;
+    expect(await studio.listProjects(stranger)).toEqual([]);
+    await expect(studio.getJob(stranger, job.id)).rejects.toThrow('not found');
+    await expect(studio.listJobs(stranger, project.id)).rejects.toThrow('not found');
+    await expect(studio.cancel(stranger, job.id)).rejects.toThrow('not found');
+    await expect(studio.artifact(stranger, artifact.id)).rejects.toThrow('not found');
+    await expect(
+      studio.createProject({ ...localOwner, role: 'viewer' }, { title: 'No' }),
+    ).rejects.toThrow('read-only');
+  });
+
+  it('deduplicates submits and runs one job at a time', async () => {
+    const { project, job } = await queued();
+    const key = { kind: 'demo', idempotencyKey: randomUUID() };
+    const second = await studio.enqueue(localOwner, project.id, key);
+    expect((await studio.enqueue(localOwner, project.id, key)).id).toBe(second.id);
+    expect((await queue.claim({ machineId }))!.id).toBe(job.id);
+    expect(await queue.claim({ machineId })).toBeNull();
+    expect(await queue.claim({ machineId: randomUUID() })).toBeNull();
+  });
+
+  it('requeues expired leases, rejects the old token and gives up after three attempts', async () => {
+    const { job } = await queued();
+    const first = (await queue.claim({ machineId }))!;
+    await expire();
+    const second = (await queue.claim({ machineId }))!;
+    expect(second.id).toBe(job.id);
+    await expect(queue.complete(job.id, { leaseToken: first.leaseToken })).rejects.toThrow('lease');
+    await expire();
+    await queue.claim({ machineId });
+    await expire();
+    expect(await queue.claim({ machineId })).toBeNull();
+    expect((await studio.getJob(localOwner, job.id)).state).toBe('failed');
+  });
+
+  it('cancels queued and running jobs, then allows a retry with lineage', async () => {
+    const { job } = await queued();
+    const claimed = (await queue.claim({ machineId }))!;
+    expect((await studio.cancel(localOwner, job.id)).state).toBe('cancel_requested');
+    await queue.complete(job.id, { leaseToken: claimed.leaseToken });
+    expect((await studio.getJob(localOwner, job.id)).state).toBe('cancelled');
+    const retry = await studio.retry(localOwner, job.id, {
+      kind: 'demo',
+      idempotencyKey: randomUUID(),
+    });
+    const [row] = await db.select().from(schema.aiJobs).where(eq(schema.aiJobs.id, retry.id));
+    expect(row.retryOfJobId).toBe(job.id);
+    expect((await studio.cancel(localOwner, retry.id)).state).toBe('cancelled');
+  });
+});
+
+describe('local boundaries', () => {
+  it('refuses remote databases and artifact paths outside the root', async () => {
+    expect(() => assertLoopbackDatabase('postgresql://u@127.0.0.1:5432/db')).not.toThrow();
+    for (const url of [
+      undefined,
+      'postgresql://u:p@ep-x.neon.tech/db',
+      'postgresql://u@127.0.0.1/db?host=example.com',
+    ])
+      expect(() => assertLoopbackDatabase(url)).toThrow('loopback');
+    await expect(
+      new LocalArtifactStore(() => root).put('../escape', Buffer.from('x')),
+    ).rejects.toThrow('escapes');
+  });
+});

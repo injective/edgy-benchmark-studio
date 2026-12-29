@@ -14,7 +14,7 @@
     "test": "vitest run",
     "check:alpha": "node scripts/check-alpha.mjs",
     "render": "tsx scripts/render.ts",
-    "renderer": "tsx watch --ignore ./exports/** --ignore ./dist/** scripts/server.ts",
+    "renderer": "tsx watch --ignore \"./exports/**\" --ignore \"./dist/**\" scripts/server.ts",
     "studio": "remotion studio remotion/index.ts",
     "backend:build": "tsc -p backend/tsconfig.json",
     "backend": "npm run backend:build && node backend/dist/backend/src/main.js",
@@ -22,7 +22,10 @@
     "db:migrate": "npm run backend:build && node backend/dist/backend/src/database/migrate.js",
     "format:library": "prettier --write backend/src src/models/library.ts src/models/project.ts src/state/library-api.ts src/components/editor/TestLibrary* src/components/editor/test-library.css src/app/App.tsx vite.config.ts drizzle.config.ts",
     "check:cloud": "tsx scripts/check-cloud-library.ts",
-    "check:pc-presets": "tsx scripts/check-pc-presets.ts"
+    "check:pc-presets": "tsx scripts/check-pc-presets.ts",
+    "ai:setup": "node scripts/local-ai.mjs setup && node scripts/local-ai.mjs migrate",
+    "ai:worker": "tsx workers/ai/main.ts",
+    "start:local-ai": "node scripts/local-ai.mjs start"
   },
   "dependencies": {
     "@neon/config": "^1.10.0",

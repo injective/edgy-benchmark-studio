@@ -29,6 +29,13 @@
       "when": 1793740206656,
       "tag": "0003_glamorous_yellowjacket",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798579127902,
+      "tag": "0004_faithful_scarecrow",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 
 const proxy = {
   '/api/library': 'http://127.0.0.1:4175',
+  '/api/ai-studio': 'http://127.0.0.1:4175',
   '/api': 'http://127.0.0.1:4174',
 };
 

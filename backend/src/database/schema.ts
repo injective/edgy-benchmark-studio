@@ -18,6 +18,7 @@ import type {
   PcVisual,
   PcLibraryKind,
 } from '../../../src/models/pc-preset-libraries.js';
+import type { JobKind, JobState, Role } from '../../../src/models/ai-studio.js';
 
 export const pcPresetLibraries = pgTable('pc_preset_libraries', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -143,3 +144,137 @@ export const conclusionGroupItems = pgTable(
   },
   (table) => [primaryKey({ columns: [table.groupId, table.savedTestId] })],
 );
+
+// AI 3D Studio. UUID keys and relative storage keys keep these rows movable to Neon later.
+const createdAt = () => timestamp('created_at', { withTimezone: true }).defaultNow().notNull();
+
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey(),
+  displayName: text('display_name').notNull(),
+  createdAt: createdAt(),
+});
+
+export const workspaces = pgTable('workspaces', {
+  id: uuid('id').primaryKey(),
+  name: text('name').notNull(),
+  createdAt: createdAt(),
+});
+
+export const workspaceMemberships = pgTable(
+  'workspace_memberships',
+  {
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    role: text('role').$type<Role>().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.workspaceId, table.userId] })],
+);
+
+export const aiProjects = pgTable(
+  'ai_projects',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    title: text('title').notNull(),
+    vendor: text('vendor').notNull(),
+    model: text('model').notNull(),
+    brief: text('brief').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index('ai_projects_workspace_index').on(table.workspaceId, table.createdAt)],
+);
+
+export const aiJobs = pgTable(
+  'ai_jobs',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => aiProjects.id),
+    requestedBy: uuid('requested_by')
+      .notNull()
+      .references(() => users.id),
+    machineId: uuid('machine_id').notNull(),
+    kind: text('kind').$type<JobKind>().notNull(),
+    state: text('state').$type<JobState>().notNull(),
+    progress: integer('progress'),
+    attempts: integer('attempts').default(0).notNull(),
+    idempotencyKey: uuid('idempotency_key').notNull(),
+    retryOfJobId: uuid('retry_of_job_id'),
+    error: text('error'),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex('ai_jobs_idempotency_unique').on(table.workspaceId, table.idempotencyKey),
+    index('ai_jobs_queue_index').on(table.machineId, table.state, table.createdAt),
+  ],
+);
+
+export const aiJobAttempts = pgTable(
+  'ai_job_attempts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    jobId: uuid('job_id')
+      .notNull()
+      .references(() => aiJobs.id),
+    attempt: integer('attempt').notNull(),
+    leaseTokenHash: text('lease_token_hash').notNull(),
+    leaseUntil: timestamp('lease_until', { withTimezone: true }).notNull(),
+    startedAt: createdAt(),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+  },
+  (table) => [uniqueIndex('ai_job_attempts_unique').on(table.jobId, table.attempt)],
+);
+
+export const aiJobEvents = pgTable(
+  'ai_job_events',
+  {
+    jobId: uuid('job_id')
+      .notNull()
+      .references(() => aiJobs.id),
+    sequence: integer('sequence').notNull(),
+    message: text('message').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [primaryKey({ columns: [table.jobId, table.sequence] })],
+);
+
+export const aiArtifacts = pgTable(
+  'ai_artifacts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    jobId: uuid('job_id')
+      .notNull()
+      .references(() => aiJobs.id),
+    attemptId: uuid('attempt_id')
+      .notNull()
+      .references(() => aiJobAttempts.id),
+    machineId: uuid('machine_id').notNull(),
+    name: text('name').notNull(),
+    storageKey: text('storage_key').notNull(),
+    bytes: integer('bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [uniqueIndex('ai_artifacts_attempt_name').on(table.attemptId, table.name)],
+);
+
+export const aiWorkers = pgTable('ai_workers', {
+  machineId: uuid('machine_id').primaryKey(),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull(),
+});

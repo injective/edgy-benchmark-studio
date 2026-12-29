@@ -1,0 +1,202 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import type { AiJobDetails, AiProject, AiStatus } from '../../models/ai-studio';
+import { isFinished } from '../../models/ai-studio';
+import { aiStudioApi } from '../../state/ai-studio-api';
+import './ai-studio.css';
+
+const empty = { title: '', vendor: '', model: '', brief: '' };
+const message = (error: unknown) => (error instanceof Error ? error.message : 'Request failed.');
+
+export function AiStudioWorkspace({ active }: { active: boolean }) {
+  const [status, setStatus] = useState<AiStatus>();
+  const [projects, setProjects] = useState<AiProject[]>([]);
+  const [selected, setSelected] = useState('');
+  const [jobs, setJobs] = useState<AiJobDetails[]>([]);
+  const [draft, setDraft] = useState(empty);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    if (!active) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      let again = 5000;
+      try {
+        const next = await aiStudioApi.status();
+        if (stopped) return;
+        setStatus(next);
+        if (next.enabled) {
+          const list = await aiStudioApi.projects();
+          const current = selected || list[0]?.id || '';
+          const rows = current ? await aiStudioApi.jobs(current) : [];
+          const details = await Promise.all(rows.map((job) => aiStudioApi.job(job.id)));
+          if (stopped) return;
+          setProjects(list);
+          setSelected(current);
+          setJobs(details);
+          if (details.some((job) => !isFinished(job.state))) again = 1000;
+        }
+        setError('');
+      } catch (failure) {
+        if (stopped) return;
+        setStatus(undefined);
+        setError(message(failure));
+      }
+      timer = setTimeout(refresh, again);
+    }
+    void refresh();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [active, selected, version]);
+
+  async function act(action: () => Promise<unknown>) {
+    setBusy(true);
+    try {
+      await action();
+      setError('');
+      setVersion((value) => value + 1);
+    } catch (failure) {
+      setError(message(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function create(event: FormEvent) {
+    event.preventDefault();
+    void act(async () => {
+      const project = await aiStudioApi.createProject(draft);
+      setDraft(empty);
+      setJobs([]);
+      setSelected(project.id);
+    });
+  }
+
+  if (!status?.enabled)
+    return (
+      <main className="ai-studio">
+        <section className="panel ai-setup">
+          <h2>AI Studio is not running</h2>
+          <p>
+            {error ||
+              (status ? 'This server runs without the local AI profile.' : 'Checking the API…')}
+          </p>
+          <p>
+            Run <code>npm run ai:setup</code> once, then <code>npm run start:local-ai</code>. Other
+            workspaces work without it.
+          </p>
+        </section>
+      </main>
+    );
+
+  return (
+    <main className="ai-studio">
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="ai-columns">
+        <aside className="panel">
+          <h2>Projects</h2>
+          <form onSubmit={create}>
+            {(['title', 'vendor', 'model'] as const).map((field) => (
+              <label key={field}>
+                {field === 'title' ? 'Project title' : field === 'vendor' ? 'Vendor' : 'Model'}
+                <input
+                  value={draft[field]}
+                  required={field === 'title'}
+                  maxLength={field === 'vendor' ? 80 : 120}
+                  onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
+                />
+              </label>
+            ))}
+            <label>
+              What to create
+              <textarea
+                value={draft.brief}
+                rows={3}
+                maxLength={2000}
+                onChange={(event) => setDraft({ ...draft, brief: event.target.value })}
+              />
+            </label>
+            <button disabled={busy}>Create project</button>
+          </form>
+          <ul>
+            {projects.map((project) => (
+              <li key={project.id}>
+                <button
+                  className="secondary"
+                  aria-pressed={project.id === selected}
+                  onClick={() => {
+                    setJobs([]);
+                    setSelected(project.id);
+                  }}
+                >
+                  {project.title}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
+        <section className="panel">
+          <h2>Jobs</h2>
+          <p role="status">
+            {status.workerOnline
+              ? 'Worker online'
+              : 'Worker offline. Jobs stay queued until it starts.'}
+          </p>
+          <button
+            disabled={busy || !selected}
+            onClick={() => void act(() => aiStudioApi.enqueue(selected))}
+          >
+            Run demo job
+          </button>
+          <p>The demo job checks the queue only. It does not generate a 3D model yet.</p>
+          {jobs.map((job) => (
+            <article key={job.id} aria-label={`Job ${job.id.slice(0, 8)}`}>
+              <header>
+                <strong>{job.state.replaceAll('_', ' ')}</strong>
+                <span>{new Date(job.createdAt).toLocaleString('en-GB')}</span>
+              </header>
+              {job.progress !== null && <progress max={100} value={job.progress} />}
+              {job.error && <p className="error">{job.error}</p>}
+              <ol>
+                {job.events.map((event) => (
+                  <li key={event.sequence}>{event.message}</li>
+                ))}
+              </ol>
+              {job.artifacts.map((artifact) => (
+                <a key={artifact.id} href={aiStudioApi.artifactUrl(artifact.id)} download>
+                  Download {artifact.name}
+                </a>
+              ))}
+              {!isFinished(job.state) && job.state !== 'cancel_requested' && (
+                <button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => void act(() => aiStudioApi.cancel(job.id))}
+                >
+                  Cancel
+                </button>
+              )}
+              {(job.state === 'failed' || job.state === 'cancelled') && (
+                <button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => void act(() => aiStudioApi.retry(job.id))}
+                >
+                  Retry
+                </button>
+              )}
+            </article>
+          ))}
+        </section>
+      </div>
+    </main>
+  );
+}

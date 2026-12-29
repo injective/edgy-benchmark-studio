@@ -10,6 +10,7 @@ import { Field } from '../components/editor/Fields';
 import { TestLibrary } from '../components/editor/TestLibrary';
 import { ConclusionsWorkspace } from '../components/conclusions/ConclusionsWorkspace';
 import { PcConfigurationWorkspace } from '../components/pc/PcConfigurationWorkspace';
+import { AiStudioWorkspace } from '../components/ai-studio/AiStudioWorkspace';
 import { parseProject, validationIssues, warnings, type Project } from '../models/project';
 import { freshSample } from '../data/sample';
 import { loadProject, saveProject } from '../state/persistence';
@@ -21,13 +22,23 @@ import {
 } from '../utils/chart';
 import { exportJSON } from '../utils/export';
 
-type Workspace = 'editor' | 'conclusions' | 'pc';
+type Workspace = 'editor' | 'conclusions' | 'pc' | 'ai';
+const workspacePaths: Record<Workspace, string> = {
+  editor: '/',
+  conclusions: '/conclusions',
+  pc: '/pc-config',
+  ai: '/ai-studio',
+};
+const workspaceTitles: Record<Workspace, [string, string]> = {
+  editor: ['Benchmark editor', '01'],
+  conclusions: ['Performance summary', '02'],
+  pc: ['PC configuration', '03'],
+  ai: ['AI 3D Studio', '04'],
+};
 function workspaceFromPath(): Workspace {
-  return window.location.pathname.replace(/\/$/, '') === '/pc-config'
-    ? 'pc'
-    : window.location.pathname.replace(/\/$/, '') === '/conclusions'
-      ? 'conclusions'
-      : 'editor';
+  const path = window.location.pathname.replace(/\/$/, '') || '/';
+  const match = Object.entries(workspacePaths).find(([, value]) => value === path);
+  return (match?.[0] as Workspace) ?? 'editor';
 }
 
 export function App() {
@@ -44,6 +55,7 @@ export function App() {
     () => workspaceFromPath() === 'conclusions',
   );
   const [pcVisited, setPcVisited] = useState(() => workspaceFromPath() === 'pc');
+  const [aiVisited, setAiVisited] = useState(() => workspaceFromPath() === 'ai');
   const upload = useRef<HTMLInputElement>(null);
   const player = useRef<PlayerRef>(null);
   const issues = validationIssues(project);
@@ -57,10 +69,11 @@ export function App() {
     setPlaying(false);
     if (next === 'conclusions') setConclusionsVisited(true);
     if (next === 'pc') setPcVisited(true);
+    if (next === 'ai') setAiVisited(true);
     setWorkspace(next);
   }
   function navigate(next: Workspace) {
-    const path = next === 'pc' ? '/pc-config' : next === 'conclusions' ? '/conclusions' : '/';
+    const path = workspacePaths[next];
     if (window.location.pathname !== path) window.history.pushState({}, '', path);
     showWorkspace(next);
   }
@@ -179,12 +192,8 @@ export function App() {
         <div>
           <p className="eyebrow">CREATE. COMPARE. EXPORT.</p>
           <h1>
-            {workspace === 'pc'
-              ? 'PC configuration'
-              : workspace === 'conclusions'
-                ? 'Performance summary'
-                : 'Benchmark editor'}
-            <span> / {workspace === 'pc' ? '03' : workspace === 'conclusions' ? '02' : '01'}</span>
+            {workspaceTitles[workspace][0]}
+            <span> / {workspaceTitles[workspace][1]}</span>
           </h1>
         </div>
         <p>Precise data. Consistent graphics.</p>
@@ -221,6 +230,9 @@ export function App() {
         </button>
         <button aria-pressed={workspace === 'pc'} onClick={() => navigate('pc')}>
           PC configuration
+        </button>
+        <button aria-pressed={workspace === 'ai'} onClick={() => navigate('ai')}>
+          AI 3D Studio
         </button>
       </nav>
       <div hidden={workspace !== 'editor'}>
@@ -483,6 +495,11 @@ export function App() {
       {pcVisited && (
         <div hidden={workspace !== 'pc'}>
           <PcConfigurationWorkspace />
+        </div>
+      )}
+      {aiVisited && (
+        <div hidden={workspace !== 'ai'}>
+          <AiStudioWorkspace active={workspace === 'ai'} />
         </div>
       )}
       <footer className="app-footer">

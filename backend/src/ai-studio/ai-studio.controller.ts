@@ -1,0 +1,107 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  StreamableFile,
+  UseGuards,
+} from '@nestjs/common';
+import { localOwner } from '../identity/identity.js';
+import { AiStudioService } from './ai-studio.service.js';
+import { LocalProfileGuard, WorkerGuard } from './guards.js';
+import { QueueService } from './queue.service.js';
+
+@Controller('ai-studio')
+export class AiStudioStatusController {
+  constructor(@Inject(AiStudioService) private readonly studio: AiStudioService) {}
+  @Get('status')
+  status() {
+    return this.studio.status();
+  }
+}
+
+// The principal comes from the server, never from the request.
+@Controller('ai-studio')
+@UseGuards(LocalProfileGuard)
+export class AiStudioController {
+  constructor(@Inject(AiStudioService) private readonly studio: AiStudioService) {}
+
+  @Get('projects')
+  projects() {
+    return this.studio.listProjects(localOwner);
+  }
+  @Post('projects')
+  createProject(@Body() body: unknown) {
+    return this.studio.createProject(localOwner, body);
+  }
+  @Get('projects/:id/jobs')
+  jobs(@Param('id') id: string) {
+    return this.studio.listJobs(localOwner, id);
+  }
+  @Post('projects/:id/jobs')
+  @HttpCode(202)
+  enqueue(@Param('id') id: string, @Body() body: unknown) {
+    return this.studio.enqueue(localOwner, id, body);
+  }
+  @Get('jobs/:id')
+  job(@Param('id') id: string) {
+    return this.studio.getJob(localOwner, id);
+  }
+  @Post('jobs/:id/cancel')
+  cancel(@Param('id') id: string) {
+    return this.studio.cancel(localOwner, id);
+  }
+  @Post('jobs/:id/retry')
+  @HttpCode(202)
+  retry(@Param('id') id: string, @Body() body: unknown) {
+    return this.studio.retry(localOwner, id, body);
+  }
+  @Get('artifacts/:id')
+  async artifact(@Param('id') id: string) {
+    const { name, content } = await this.studio.artifact(localOwner, id);
+    return new StreamableFile(content, {
+      type: 'application/octet-stream',
+      disposition: `attachment; filename="${name}"`,
+    });
+  }
+}
+
+@Controller('internal/worker')
+@UseGuards(WorkerGuard)
+export class WorkerController {
+  constructor(@Inject(QueueService) private readonly queue: QueueService) {}
+
+  @Post('claim')
+  @HttpCode(200)
+  async claim(@Body() body: unknown) {
+    return { job: await this.queue.claim(body) };
+  }
+  @Post('jobs/:id/heartbeat')
+  @HttpCode(200)
+  heartbeat(@Param('id') id: string, @Body() body: unknown) {
+    return this.queue.heartbeat(id, body);
+  }
+  @Post('jobs/:id/progress')
+  @HttpCode(200)
+  progress(@Param('id') id: string, @Body() body: unknown) {
+    return this.queue.progress(id, body);
+  }
+  @Post('jobs/:id/artifacts')
+  @HttpCode(200)
+  artifact(@Param('id') id: string, @Body() body: unknown) {
+    return this.queue.artifact(id, body);
+  }
+  @Post('jobs/:id/complete')
+  @HttpCode(200)
+  complete(@Param('id') id: string, @Body() body: unknown) {
+    return this.queue.complete(id, body);
+  }
+  @Post('jobs/:id/fail')
+  @HttpCode(200)
+  fail(@Param('id') id: string, @Body() body: unknown) {
+    return this.queue.fail(id, body);
+  }
+}

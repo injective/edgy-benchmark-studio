@@ -1,0 +1,57 @@
+.ai-studio {
+  padding: 0 24px 24px;
+}
+.ai-columns {
+  display: grid;
+  grid-template-columns: minmax(260px, 360px) 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.ai-studio .panel {
+  padding: 16px;
+}
+.ai-studio form,
+.ai-studio label {
+  display: grid;
+  gap: 6px;
+}
+.ai-studio form {
+  gap: 12px;
+}
+.ai-studio ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.ai-studio ul button {
+  width: 100%;
+  text-align: left;
+}
+.ai-studio [aria-pressed='true'] {
+  border-color: currentColor;
+}
+.ai-studio article {
+  border-top: 1px solid rgb(128 128 128 / 35%);
+  padding-top: 12px;
+  margin-top: 12px;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.ai-studio article header {
+  display: flex;
+  gap: 12px;
+  text-transform: capitalize;
+}
+.ai-studio progress {
+  width: 100%;
+}
+@media (max-width: 800px) {
+  .ai-studio {
+    padding: 0 12px 12px;
+  }
+  .ai-columns {
+    grid-template-columns: 1fr;
+  }
+}

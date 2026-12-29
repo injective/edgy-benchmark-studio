@@ -1,0 +1,245 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { ConflictException, Inject, Injectable } from '@nestjs/common';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import {
+  activeStates,
+  artifactSchema,
+  claimSchema,
+  failureSchema,
+  leaseSchema,
+  progressSchema,
+  type ClaimedJob,
+} from '../../../src/models/ai-studio.js';
+import { DatabaseService } from '../database/database.service.js';
+import * as schema from '../database/schema.js';
+import { LocalArtifactStore } from '../storage/artifact-store.js';
+import { valid, validId } from './ai-studio.service.js';
+import { AiStudioSettings } from './settings.js';
+
+const { aiProjects, aiJobs, aiJobAttempts, aiJobEvents, aiArtifacts, aiWorkers } = schema;
+const maxAttempts = 3;
+const hash = (token: string) => createHash('sha256').update(token).digest('hex');
+type Transaction = Parameters<Parameters<DatabaseService['db']['transaction']>[0]>[0];
+
+async function addEvent(tx: Transaction, jobId: string, message: string) {
+  const [{ next }] = await tx
+    .select({ next: sql<number>`coalesce(max(${aiJobEvents.sequence}), 0) + 1`.mapWith(Number) })
+    .from(aiJobEvents)
+    .where(eq(aiJobEvents.jobId, jobId));
+  await tx.insert(aiJobEvents).values({ jobId, sequence: next, message });
+}
+
+@Injectable()
+export class QueueService {
+  constructor(
+    @Inject(DatabaseService) private readonly database: DatabaseService,
+    @Inject(AiStudioSettings) private readonly settings: AiStudioSettings,
+  ) {}
+
+  /** Requeues or finishes jobs whose worker stopped renewing its lease. */
+  private async recover(tx: Transaction, machineId: string) {
+    const stale = await tx
+      .select({ job: aiJobs, attemptId: aiJobAttempts.id })
+      .from(aiJobs)
+      .innerJoin(
+        aiJobAttempts,
+        and(eq(aiJobAttempts.jobId, aiJobs.id), eq(aiJobAttempts.attempt, aiJobs.attempts)),
+      )
+      .where(
+        and(
+          eq(aiJobs.machineId, machineId),
+          inArray(aiJobs.state, [...activeStates]),
+          sql`${aiJobAttempts.leaseUntil} < now()`,
+        ),
+      )
+      .for('update');
+    for (const { job, attemptId } of stale) {
+      const state =
+        job.state === 'cancel_requested'
+          ? 'cancelled'
+          : job.attempts >= maxAttempts
+            ? 'failed'
+            : 'queued';
+      await tx
+        .update(aiJobs)
+        .set({
+          state,
+          progress: null,
+          error: state === 'failed' ? 'The worker stopped responding.' : null,
+        })
+        .where(eq(aiJobs.id, job.id));
+      await tx
+        .update(aiJobAttempts)
+        .set({ endedAt: sql`now()` })
+        .where(eq(aiJobAttempts.id, attemptId));
+      await addEvent(tx, job.id, `Lease expired; job is ${state}.`);
+    }
+  }
+
+  async claim(body: unknown): Promise<ClaimedJob | null> {
+    const { machineId } = valid(claimSchema, body);
+    return this.database.db.transaction(async (tx) => {
+      // Serialises claims per machine, so only one heavy job runs at a time.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${machineId}))`);
+      await tx
+        .insert(aiWorkers)
+        .values({ machineId, lastSeenAt: new Date() })
+        .onConflictDoUpdate({ target: aiWorkers.machineId, set: { lastSeenAt: new Date() } });
+      await this.recover(tx, machineId);
+      const [busy] = await tx
+        .select({ id: aiJobs.id })
+        .from(aiJobs)
+        .where(and(eq(aiJobs.machineId, machineId), inArray(aiJobs.state, [...activeStates])))
+        .limit(1);
+      if (busy) return null;
+      const [job] = await tx
+        .select()
+        .from(aiJobs)
+        .where(and(eq(aiJobs.machineId, machineId), eq(aiJobs.state, 'queued')))
+        .orderBy(asc(aiJobs.createdAt))
+        .limit(1)
+        .for('update', { skipLocked: true });
+      if (!job) return null;
+      const leaseToken = randomBytes(32).toString('hex');
+      const attempt = job.attempts + 1;
+      await tx
+        .update(aiJobs)
+        .set({ state: 'planning', attempts: attempt })
+        .where(eq(aiJobs.id, job.id));
+      await tx.insert(aiJobAttempts).values({
+        jobId: job.id,
+        attempt,
+        leaseTokenHash: hash(leaseToken),
+        leaseUntil: this.leaseEnd(),
+      });
+      await addEvent(tx, job.id, `Attempt ${attempt} started.`);
+      const [project] = await tx.select().from(aiProjects).where(eq(aiProjects.id, job.projectId));
+      const { title, vendor, model, brief } = project;
+      return {
+        id: job.id,
+        projectId: job.projectId,
+        kind: job.kind,
+        leaseToken,
+        leaseSeconds: this.settings.leaseSeconds,
+        project: { title, vendor, model, brief },
+      };
+    });
+  }
+
+  private leaseEnd() {
+    return new Date(Date.now() + this.settings.leaseSeconds * 1000);
+  }
+
+  /** Runs `action` only for the holder of the current, unexpired lease. */
+  private owned<T>(
+    id: string,
+    token: string,
+    action: (
+      tx: Transaction,
+      job: typeof aiJobs.$inferSelect,
+      attempt: typeof aiJobAttempts.$inferSelect,
+    ) => Promise<T>,
+  ) {
+    return this.database.db.transaction(async (tx) => {
+      const [job] = await tx
+        .select()
+        .from(aiJobs)
+        .where(eq(aiJobs.id, validId(id)))
+        .for('update');
+      const [attempt] = job
+        ? await tx
+            .select()
+            .from(aiJobAttempts)
+            .where(and(eq(aiJobAttempts.jobId, job.id), eq(aiJobAttempts.attempt, job.attempts)))
+        : [];
+      if (
+        !attempt ||
+        attempt.endedAt ||
+        attempt.leaseTokenHash !== hash(token) ||
+        attempt.leaseUntil.getTime() < Date.now()
+      )
+        throw new ConflictException('This lease is no longer valid.');
+      return action(tx, job, attempt);
+    });
+  }
+
+  heartbeat(id: string, body: unknown) {
+    const { leaseToken } = valid(leaseSchema, body);
+    return this.owned(id, leaseToken, async (tx, job, attempt) => {
+      await tx
+        .update(aiJobAttempts)
+        .set({ leaseUntil: this.leaseEnd() })
+        .where(eq(aiJobAttempts.id, attempt.id));
+      await tx
+        .update(aiWorkers)
+        .set({ lastSeenAt: new Date() })
+        .where(eq(aiWorkers.machineId, job.machineId));
+      return { cancelRequested: job.state === 'cancel_requested' };
+    });
+  }
+
+  progress(id: string, body: unknown) {
+    const input = valid(progressSchema, body);
+    return this.owned(id, input.leaseToken, async (tx, job) => {
+      if (job.state === 'cancel_requested') return { cancelRequested: true };
+      await tx
+        .update(aiJobs)
+        .set({ state: input.stage, progress: input.progress })
+        .where(eq(aiJobs.id, job.id));
+      await addEvent(tx, job.id, input.message);
+      return { cancelRequested: false };
+    });
+  }
+
+  artifact(id: string, body: unknown) {
+    const input = valid(artifactSchema, body);
+    return this.owned(id, input.leaseToken, async (tx, job, attempt) => {
+      const key = [job.workspaceId, job.projectId, job.id, attempt.id, input.name].join('/');
+      const store = new LocalArtifactStore(() => this.settings.artifactRoot);
+      const stored = await store.put(key, Buffer.from(input.content, 'base64'));
+      await tx
+        .insert(aiArtifacts)
+        .values({
+          ...stored,
+          workspaceId: job.workspaceId,
+          jobId: job.id,
+          attemptId: attempt.id,
+          machineId: job.machineId,
+          name: input.name,
+          storageKey: key,
+        })
+        .onConflictDoUpdate({ target: [aiArtifacts.attemptId, aiArtifacts.name], set: stored });
+      return { ok: true };
+    });
+  }
+
+  /** Ends the attempt. A pending cancellation always wins over success or failure. */
+  private finish(id: string, token: string, state: 'completed' | 'failed', error?: string) {
+    return this.owned(id, token, async (tx, job, attempt) => {
+      const result = job.state === 'cancel_requested' ? 'cancelled' : state;
+      await tx
+        .update(aiJobs)
+        .set({
+          state: result,
+          progress: result === 'completed' ? 100 : null,
+          error: result === 'failed' ? (error ?? 'Job failed.') : null,
+        })
+        .where(eq(aiJobs.id, job.id));
+      await tx
+        .update(aiJobAttempts)
+        .set({ endedAt: sql`now()` })
+        .where(eq(aiJobAttempts.id, attempt.id));
+      await addEvent(tx, job.id, `Job ${result}.`);
+      return { state: result };
+    });
+  }
+
+  complete(id: string, body: unknown) {
+    return this.finish(id, valid(leaseSchema, body).leaseToken, 'completed');
+  }
+
+  fail(id: string, body: unknown) {
+    const { leaseToken, error } = valid(failureSchema, body);
+    return this.finish(id, leaseToken, 'failed', error);
+  }
+}
