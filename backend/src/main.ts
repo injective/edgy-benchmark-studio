@@ -9,6 +9,8 @@ import { ApiErrorFilter } from './api-error.filter.js';
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   app.useBodyParser('json', { limit: '2mb' });
+  // Worker file uploads (.blend, video).
+  app.useBodyParser('raw', { limit: '200mb', type: 'application/octet-stream' });
   app.setGlobalPrefix('api');
   app.useGlobalFilters(new ApiErrorFilter());
   app.enableShutdownHooks();

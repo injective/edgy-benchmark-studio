@@ -3,6 +3,7 @@
 ## AI 3D Studio foundation — 2026-12-29
 
 - Add the `/ai-studio` workspace, a local database profile, migration 0004, a durable job queue with leases, a demo worker and local artifact storage.
+- Add the editable GPU Blender template with preview stills, `.blend` / `.glb` export and turntable or exploded-view MP4.
 - Fix the renderer failing to start when `dist/` exists.
 
 ## Square corners throughout the studio — 2026-12-03

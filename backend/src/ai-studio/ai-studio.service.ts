@@ -5,6 +5,7 @@ import {
   isFinished,
   jobInputSchema,
   projectInputSchema,
+  retrySchema,
   type AiStatus,
 } from '../../../src/models/ai-studio.js';
 import { DatabaseService } from '../database/database.service.js';
@@ -126,7 +127,9 @@ export class AiStudioService {
     const [created] = await this.database.db
       .insert(aiJobs)
       .values({
-        ...input,
+        kind: input.kind,
+        idempotencyKey: input.idempotencyKey,
+        payload: input.kind === 'demo' ? null : input.spec,
         projectId,
         retryOfJobId,
         workspaceId: principal.workspaceId,
@@ -189,7 +192,10 @@ export class AiStudioService {
     const job = await this.job(principal, id);
     if (!isFinished(job.state) || job.state === 'completed')
       throw new BadRequestException('Only failed or cancelled jobs can be retried.');
-    return this.enqueue(principal, job.projectId, body, job.id);
+    // A retry repeats the original request; the client only supplies a new key.
+    const { idempotencyKey } = valid(retrySchema, body);
+    const request = { kind: job.kind, spec: job.payload, idempotencyKey };
+    return this.enqueue(principal, job.projectId, request, job.id);
   }
 
   async artifact(principal: Principal, id: string) {

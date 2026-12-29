@@ -1,5 +1,6 @@
 // Browser-safe contracts shared by the UI, the API and the worker.
 import { z } from 'zod';
+import { gpuSpecSchema, type GpuSpec } from './scene-spec.js';
 
 export const activeStates = [
   'planning',
@@ -24,7 +25,7 @@ export const workerStages = [
 ] as const;
 export const jobStates = ['queued', ...activeStates, 'completed', 'cancelled', 'failed'] as const;
 export type JobState = (typeof jobStates)[number];
-export type JobKind = 'demo';
+export type JobKind = 'demo' | 'gpu_preview' | 'gpu_render';
 export type Role = 'viewer' | 'editor' | 'admin' | 'owner';
 
 export const isActive = (state: JobState) => (activeStates as readonly string[]).includes(state);
@@ -37,10 +38,15 @@ export const projectInputSchema = z.object({
   model: z.string().trim().max(120).default(''),
   brief: z.string().trim().max(2000).default(''),
 });
-export const jobInputSchema = z.object({
-  kind: z.literal('demo'),
-  idempotencyKey: z.uuid(),
-});
+export const jobInputSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('demo'), idempotencyKey: z.uuid() }),
+  z.object({
+    kind: z.enum(['gpu_preview', 'gpu_render']),
+    idempotencyKey: z.uuid(),
+    spec: gpuSpecSchema,
+  }),
+]);
+export const retrySchema = z.object({ idempotencyKey: z.uuid() });
 export const claimSchema = z.object({ machineId: z.uuid() });
 export const leaseSchema = z.object({ leaseToken: z.string().length(64) });
 export const progressSchema = leaseSchema.extend({
@@ -48,10 +54,18 @@ export const progressSchema = leaseSchema.extend({
   progress: z.number().int().min(0).max(100).nullable(),
   message: z.string().max(300),
 });
-export const artifactSchema = leaseSchema.extend({
-  name: z.enum(['spec.json', 'manifest.json']),
-  content: z.base64().max(1_400_000),
-});
+export const artifactNames = [
+  'spec.json',
+  'manifest.json',
+  'scene.blend',
+  'asset.glb',
+  'preview-front.png',
+  'preview-angle.png',
+  'preview-back.png',
+  'preview-exploded.png',
+  'animation.mp4',
+] as const;
+export const artifactNameSchema = z.enum(artifactNames);
 export const failureSchema = leaseSchema.extend({ error: z.string().max(500) });
 
 export type ProjectInput = z.input<typeof projectInputSchema>;
@@ -59,6 +73,8 @@ export type AiProject = z.output<typeof projectInputSchema> & { id: string; crea
 export type AiJob = {
   id: string;
   projectId: string;
+  kind: JobKind;
+  payload: GpuSpec | null;
   state: JobState;
   progress: number | null;
   attempts: number;
@@ -74,6 +90,7 @@ export type ClaimedJob = {
   id: string;
   projectId: string;
   kind: JobKind;
+  payload: GpuSpec | null;
   leaseToken: string;
   leaseSeconds: number;
   project: { title: string; vendor: string; model: string; brief: string };

@@ -36,6 +36,13 @@
       "when": 1798579127902,
       "tag": "0004_faithful_scarecrow",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798579969755,
+      "tag": "0005_brave_dragon_lord",
+      "breakpoints": true
     }
   ]
 }

@@ -21,6 +21,7 @@
 - 29.12.2026 — встановлено Blender 5.2.6 LTS (arm64), headless-тест Eevee та Cycles Metal пройдений.
 - 29.12.2026 — Muse Glimmer 30B MLX завантажена й пройшла text, vision і tool-call smoke; Phase 0 завершена, крім SearXNG.
 - 29.12.2026 — Phase 1: вкладка `/ai-studio`, локальний профіль (`npm run ai:setup`, `npm run start:local-ai`), міграція 0004, доступ за workspace, черга з lease, fake worker, локальне сховище артефактів.
+- 29.12.2026 — Blender-шаблон карти (початок Phase 3): `GpuSceneSpec` у JSON, preview з 4 ракурсів, `.blend`, `.glb`, MP4 turntable та exploded; міграція 0005; затвердження preview перед відео.
 
 ### Повернутися
 
@@ -38,6 +39,12 @@
 - Браузерні запити захищені лише Host/Origin; локальний токен сесії з §6.1 не зроблений.
 - Спільний lease ресурсів із Remotion-рендерером (§5.3) не зроблений.
 - `start:local-ai` не перевірений на Windows.
+- Шаблон умовний: потрібні точна модель і фото, щоб зробити форму кожуха, кронштейн і порти під конкретну карту.
+- У `GpuSceneSpec` немає evidence/джерел для розмірів (§8.2) — разом із Phase 2.
+- QA лише візуальна та `manifest.json`; перевірка перетинів і автокорекція не зроблені.
+- Фіксовано 720p/24 і Eevee; ProRes/alpha та вищі роздільності — пізніше.
+- Перед рендером Ollama поки не вивантажується (LLM у pipeline ще немає).
+- Blender MCP (§8) не підключений.
 
 ---
 

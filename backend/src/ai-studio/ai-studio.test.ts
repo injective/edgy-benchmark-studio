@@ -11,7 +11,8 @@ import { DatabaseService } from '../database/database.service';
 import * as schema from '../database/schema';
 import { localOwner, type Principal } from '../identity/identity';
 import { LocalArtifactStore } from '../storage/artifact-store';
-import { runJob, type Send } from '../../../workers/ai/runner';
+import { illustrativeGpu } from '../../../src/models/scene-spec';
+import { demo, runJob, type Client } from '../../../workers/ai/runner';
 import { AiStudioService } from './ai-studio.service';
 import { QueueService } from './queue.service';
 import { AiStudioSettings } from './settings';
@@ -56,16 +57,22 @@ async function queued() {
   return { project, job };
 }
 const expire = () => db.update(schema.aiJobAttempts).set({ leaseUntil: new Date(0) });
-const send: Send = async (path, body) => {
+const send: Client['send'] = async (path, body) => {
   const [, id, action] = path.split('/');
-  const method = action === 'artifacts' ? 'artifact' : (action as 'heartbeat');
-  return queue[method](id, body);
+  return queue[action as 'heartbeat'](id, body);
+};
+const client: Client = {
+  send,
+  upload: async (path, token, content) => {
+    const [, id, , name] = path.split('/');
+    return queue.artifact(id, name, token, content);
+  },
 };
 
 describe('AI Studio queue', () => {
   it('runs a job through the fake worker and publishes its artifact', async () => {
     const { job } = await queued();
-    await runJob((await queue.claim({ machineId }))!, send, 1);
+    await runJob((await queue.claim({ machineId }))!, client, demo(1));
     const done = await studio.getJob(localOwner, job.id);
     expect(done).toMatchObject({ state: 'completed', progress: 100 });
     const file = await studio.artifact(localOwner, done.artifacts[0].id);
@@ -74,7 +81,7 @@ describe('AI Studio queue', () => {
 
   it('hides records and files from another workspace and keeps viewers read-only', async () => {
     const { project, job } = await queued();
-    await runJob((await queue.claim({ machineId }))!, send, 1);
+    await runJob((await queue.claim({ machineId }))!, client, demo(1));
     const [artifact] = (await studio.getJob(localOwner, job.id)).artifacts;
     expect(await studio.listProjects(stranger)).toEqual([]);
     await expect(studio.getJob(stranger, job.id)).rejects.toThrow('not found');
@@ -123,6 +130,40 @@ describe('AI Studio queue', () => {
     const [row] = await db.select().from(schema.aiJobs).where(eq(schema.aiJobs.id, retry.id));
     expect(row.retryOfJobId).toBe(job.id);
     expect((await studio.cancel(localOwner, retry.id)).state).toBe('cancelled');
+  });
+});
+
+describe('GPU jobs', () => {
+  const request = () => ({
+    kind: 'gpu_preview',
+    idempotencyKey: randomUUID(),
+    spec: illustrativeGpu,
+  });
+
+  it('rejects a spec that does not fit and passes a valid one to the worker', async () => {
+    const project = await studio.createProject(localOwner, { title: 'Card' });
+    const tooShort = { ...request(), spec: { ...illustrativeGpu, lengthMm: 200 } };
+    await expect(studio.enqueue(localOwner, project.id, tooShort)).rejects.toThrow('do not fit');
+    const job = await studio.enqueue(localOwner, project.id, request());
+    const claimed = (await queue.claim({ machineId }))!;
+    expect(claimed.payload).toEqual(illustrativeGpu);
+    await runJob(claimed, client, async () => {
+      throw new Error('Blender exited with code 1.');
+    });
+    expect(await studio.getJob(localOwner, job.id)).toMatchObject({
+      state: 'failed',
+      error: 'Blender exited with code 1.',
+    });
+    const retry = await studio.retry(localOwner, job.id, { idempotencyKey: randomUUID() });
+    expect(retry).toMatchObject({ kind: 'gpu_preview', payload: illustrativeGpu });
+  });
+
+  it('refuses unknown file names', async () => {
+    await queued();
+    const claimed = (await queue.claim({ machineId }))!;
+    expect(() =>
+      queue.artifact(claimed.id, '../x', claimed.leaseToken, Buffer.from('x')),
+    ).toThrow();
   });
 });
 

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   Inject,
   Param,
@@ -62,10 +63,12 @@ export class AiStudioController {
   @Get('artifacts/:id')
   async artifact(@Param('id') id: string) {
     const { name, content } = await this.studio.artifact(localOwner, id);
-    return new StreamableFile(content, {
-      type: 'application/octet-stream',
-      disposition: `attachment; filename="${name}"`,
-    });
+    const type = name.endsWith('.png')
+      ? 'image/png'
+      : name.endsWith('.mp4')
+        ? 'video/mp4'
+        : 'application/octet-stream';
+    return new StreamableFile(content, { type, disposition: `attachment; filename="${name}"` });
   }
 }
 
@@ -89,10 +92,15 @@ export class WorkerController {
   progress(@Param('id') id: string, @Body() body: unknown) {
     return this.queue.progress(id, body);
   }
-  @Post('jobs/:id/artifacts')
+  @Post('jobs/:id/files/:name')
   @HttpCode(200)
-  artifact(@Param('id') id: string, @Body() body: unknown) {
-    return this.queue.artifact(id, body);
+  artifact(
+    @Param('id') id: string,
+    @Param('name') name: string,
+    @Headers('x-lease-token') token: string,
+    @Body() content: unknown,
+  ) {
+    return this.queue.artifact(id, name, token, content);
   }
   @Post('jobs/:id/complete')
   @HttpCode(200)

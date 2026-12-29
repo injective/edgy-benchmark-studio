@@ -19,6 +19,7 @@ import type {
   PcLibraryKind,
 } from '../../../src/models/pc-preset-libraries.js';
 import type { JobKind, JobState, Role } from '../../../src/models/ai-studio.js';
+import type { GpuSpec } from '../../../src/models/scene-spec.js';
 
 export const pcPresetLibraries = pgTable('pc_preset_libraries', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -208,6 +209,7 @@ export const aiJobs = pgTable(
       .references(() => users.id),
     machineId: uuid('machine_id').notNull(),
     kind: text('kind').$type<JobKind>().notNull(),
+    payload: jsonb('payload').$type<GpuSpec>(),
     state: text('state').$type<JobState>().notNull(),
     progress: integer('progress'),
     attempts: integer('attempts').default(0).notNull(),

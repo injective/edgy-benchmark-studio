@@ -1,9 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { ConflictException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import {
   activeStates,
-  artifactSchema,
+  artifactNameSchema,
   claimSchema,
   failureSchema,
   leaseSchema,
@@ -119,6 +119,7 @@ export class QueueService {
         id: job.id,
         projectId: job.projectId,
         kind: job.kind,
+        payload: job.payload,
         leaseToken,
         leaseSeconds: this.settings.leaseSeconds,
         project: { title, vendor, model, brief },
@@ -186,17 +187,20 @@ export class QueueService {
         .update(aiJobs)
         .set({ state: input.stage, progress: input.progress })
         .where(eq(aiJobs.id, job.id));
-      await addEvent(tx, job.id, input.message);
+      if (input.message) await addEvent(tx, job.id, input.message);
       return { cancelRequested: false };
     });
   }
 
-  artifact(id: string, body: unknown) {
-    const input = valid(artifactSchema, body);
-    return this.owned(id, input.leaseToken, async (tx, job, attempt) => {
-      const key = [job.workspaceId, job.projectId, job.id, attempt.id, input.name].join('/');
+  artifact(id: string, fileName: string, token: unknown, content: unknown) {
+    const name = valid(artifactNameSchema, fileName);
+    const { leaseToken } = valid(leaseSchema, { leaseToken: token });
+    if (!Buffer.isBuffer(content) || !content.length)
+      throw new BadRequestException('Send the file as application/octet-stream.');
+    return this.owned(id, leaseToken, async (tx, job, attempt) => {
+      const key = [job.workspaceId, job.projectId, job.id, attempt.id, name].join('/');
       const store = new LocalArtifactStore(() => this.settings.artifactRoot);
-      const stored = await store.put(key, Buffer.from(input.content, 'base64'));
+      const stored = await store.put(key, content);
       await tx
         .insert(aiArtifacts)
         .values({
@@ -205,7 +209,7 @@ export class QueueService {
           jobId: job.id,
           attemptId: attempt.id,
           machineId: job.machineId,
-          name: input.name,
+          name,
           storageKey: key,
         })
         .onConflictDoUpdate({ target: [aiArtifacts.attemptId, aiArtifacts.name], set: stored });

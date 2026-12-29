@@ -1,11 +1,24 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { AiJobDetails, AiProject, AiStatus } from '../../models/ai-studio';
 import { isFinished } from '../../models/ai-studio';
+import { gpuSpecSchema, illustrativeGpu } from '../../models/scene-spec';
 import { aiStudioApi } from '../../state/ai-studio-api';
 import './ai-studio.css';
 
 const empty = { title: '', vendor: '', model: '', brief: '' };
+const kinds = { demo: 'Queue check', gpu_preview: 'Preview', gpu_render: 'Video' };
 const message = (error: unknown) => (error instanceof Error ? error.message : 'Request failed.');
+
+function readSpec(text: string) {
+  try {
+    const result = gpuSpecSchema.safeParse(JSON.parse(text));
+    if (result.success) return { data: result.data };
+    const issue = result.error.issues[0];
+    return { error: `${issue.path.join('.') || 'spec'}: ${issue.message}` };
+  } catch {
+    return { error: 'This is not valid JSON.' };
+  }
+}
 
 export function AiStudioWorkspace({ active }: { active: boolean }) {
   const [status, setStatus] = useState<AiStatus>();
@@ -16,6 +29,8 @@ export function AiStudioWorkspace({ active }: { active: boolean }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
+  const [specText, setSpecText] = useState(() => JSON.stringify(illustrativeGpu, null, 2));
+  const spec = readSpec(specText);
 
   useEffect(() => {
     if (!active) return;
@@ -150,17 +165,31 @@ export function AiStudioWorkspace({ active }: { active: boolean }) {
               ? 'Worker online'
               : 'Worker offline. Jobs stay queued until it starts.'}
           </p>
+          <label>
+            Card description (JSON, millimetres)
+            <textarea
+              value={specText}
+              rows={14}
+              spellCheck={false}
+              onChange={(event) => setSpecText(event.target.value)}
+            />
+          </label>
+          <p>
+            A generic illustrative card, not an exact product. Animation: turntable or exploded.
+          </p>
+          {spec.error && <p className="error">{spec.error}</p>}
           <button
-            disabled={busy || !selected}
-            onClick={() => void act(() => aiStudioApi.enqueue(selected))}
+            disabled={busy || !selected || !spec.data}
+            onClick={() => void act(() => aiStudioApi.gpu(selected, 'gpu_preview', spec.data!))}
           >
-            Run demo job
+            Build preview
           </button>
-          <p>The demo job checks the queue only. It does not generate a 3D model yet.</p>
           {jobs.map((job) => (
             <article key={job.id} aria-label={`Job ${job.id.slice(0, 8)}`}>
               <header>
-                <strong>{job.state.replaceAll('_', ' ')}</strong>
+                <strong>
+                  {kinds[job.kind]}: {job.state.replaceAll('_', ' ')}
+                </strong>
                 <span>{new Date(job.createdAt).toLocaleString('en-GB')}</span>
               </header>
               {job.progress !== null && <progress max={100} value={job.progress} />}
@@ -170,11 +199,39 @@ export function AiStudioWorkspace({ active }: { active: boolean }) {
                   <li key={event.sequence}>{event.message}</li>
                 ))}
               </ol>
-              {job.artifacts.map((artifact) => (
-                <a key={artifact.id} href={aiStudioApi.artifactUrl(artifact.id)} download>
-                  Download {artifact.name}
-                </a>
-              ))}
+              {job.artifacts.map((artifact) =>
+                artifact.name.endsWith('.png') ? (
+                  <img
+                    key={artifact.id}
+                    src={aiStudioApi.artifactUrl(artifact.id)}
+                    alt={artifact.name.replace('.png', '').replace('-', ' ')}
+                  />
+                ) : artifact.name.endsWith('.mp4') ? (
+                  <video
+                    key={artifact.id}
+                    src={aiStudioApi.artifactUrl(artifact.id)}
+                    controls
+                    loop
+                  />
+                ) : null,
+              )}
+              <p className="ai-files">
+                {job.artifacts.map((artifact) => (
+                  <a key={artifact.id} href={aiStudioApi.artifactUrl(artifact.id)} download>
+                    {artifact.name}
+                  </a>
+                ))}
+              </p>
+              {job.kind === 'gpu_preview' && job.state === 'completed' && job.payload && (
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    void act(() => aiStudioApi.gpu(job.projectId, 'gpu_render', job.payload!))
+                  }
+                >
+                  Render video from this preview
+                </button>
+              )}
               {!isFinished(job.state) && job.state !== 'cancel_requested' && (
                 <button
                   className="secondary"

@@ -14,7 +14,7 @@ Neon CLI setup is also supported: `neon deploy` writes `.env.local`; the backend
 
 ## AI 3D Studio (local prototype)
 
-Needs a local PostgreSQL on `127.0.0.1:5432`. Run `npm run ai:setup` once (creates `.env.local-ai`, the `edgy_local` database and its tables), then `npm run start:local-ai` and open [AI 3D Studio](http://127.0.0.1:5173/ai-studio). This profile never reads the Neon settings, so the test library is empty while it runs. With plain `npm start` the AI workspace is disabled. Jobs are currently a **demo** that exercises the queue; no 3D model is generated yet.
+Needs a local PostgreSQL on `127.0.0.1:5432`. Run `npm run ai:setup` once (creates `.env.local-ai`, the `edgy_local` database and its tables), then `npm run start:local-ai` and open [AI 3D Studio](http://127.0.0.1:5173/ai-studio). This profile never reads the Neon settings, so the test library is empty while it runs. With plain `npm start` the AI workspace is disabled. Edit the card description (JSON, millimetres), choose **Build preview**, check the four views, then **Render video from this preview** for a 10-second 720p MP4 (`animation.type`: `turntable` or `exploded`). Needs Blender (`BLENDER_BIN` overrides the macOS path) and `ffmpeg`. The card is a generic illustrative template, not a specific product.
 
 ## Chart settings and export
 

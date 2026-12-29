@@ -1,4 +1,5 @@
 import type { AiJob, AiJobDetails, AiProject, AiStatus, ProjectInput } from '../models/ai-studio';
+import type { GpuSpec } from '../models/scene-spec';
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api/ai-studio/${path}`, {
@@ -27,8 +28,14 @@ export const aiStudioApi = {
       kind: 'demo',
       idempotencyKey: crypto.randomUUID(),
     }),
+  gpu: (projectId: string, kind: 'gpu_preview' | 'gpu_render', spec: GpuSpec) =>
+    request<AiJob>(`projects/${projectId}/jobs`, {
+      kind,
+      spec,
+      idempotencyKey: crypto.randomUUID(),
+    }),
   cancel: (id: string) => request<AiJob>(`jobs/${id}/cancel`, {}),
   retry: (id: string) =>
-    request<AiJob>(`jobs/${id}/retry`, { kind: 'demo', idempotencyKey: crypto.randomUUID() }),
+    request<AiJob>(`jobs/${id}/retry`, { idempotencyKey: crypto.randomUUID() }),
   artifactUrl: (id: string) => `/api/ai-studio/artifacts/${id}`,
 };
