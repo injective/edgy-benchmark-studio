@@ -104,3 +104,13 @@
   gap: 8px;
   margin-bottom: 8px;
 }
+
+.ai-history summary {
+  cursor: pointer;
+  margin-top: 12px;
+}
+.ai-studio .ai-history button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}

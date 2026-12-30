@@ -38,6 +38,14 @@ export function AiStudioWorkspace({ active }: { active: boolean }) {
   const [version, setVersion] = useState(0);
   const [specText, setSpecText] = useState(() => JSON.stringify(illustrativeGpu, null, 2));
   const spec = readSpec(specText);
+  // Empty means "follow the newest job".
+  const [picked, setPicked] = useState('');
+  const shown = jobs.find((job) => job.id === picked) ?? jobs[0];
+  const title = projects.find((project) => project.id === selected)?.title ?? '';
+  const jobName = (job: AiJobDetails) =>
+    `${kinds[job.kind]} · ${job.payload?.brand?.text ?? title}${
+      job.state === 'completed' ? '' : ` (${job.state.replaceAll('_', ' ')})`
+    }`;
 
   useEffect(() => {
     if (!active) return;
@@ -79,6 +87,7 @@ export function AiStudioWorkspace({ active }: { active: boolean }) {
     setBusy(true);
     try {
       await action();
+      setPicked('');
       setError('');
       setVersion((value) => value + 1);
     } catch (failure) {
@@ -216,7 +225,7 @@ export function AiStudioWorkspace({ active }: { active: boolean }) {
           >
             Build preview
           </button>
-          {jobs.map((job) => (
+          {(shown ? [shown] : []).map((job) => (
             <article key={job.id} aria-label={`Job ${job.id.slice(0, 8)}`}>
               <header>
                 <strong>
@@ -293,6 +302,25 @@ export function AiStudioWorkspace({ active }: { active: boolean }) {
               )}
             </article>
           ))}
+          {jobs.length > 1 && (
+            <details className="ai-history">
+              <summary>History ({jobs.length - 1})</summary>
+              <ul>
+                {jobs
+                  .filter((job) => job.id !== shown?.id)
+                  .map((job) => (
+                    <li key={job.id}>
+                      <button type="button" className="secondary" onClick={() => setPicked(job.id)}>
+                        <span>{jobName(job)}</span>
+                        <time dateTime={job.createdAt}>
+                          {new Date(job.createdAt).toLocaleString('en-GB')}
+                        </time>
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            </details>
+          )}
         </section>
       </div>
     </main>
