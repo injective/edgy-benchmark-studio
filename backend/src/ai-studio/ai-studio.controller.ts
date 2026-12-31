@@ -39,6 +39,19 @@ export class AiStudioController {
   createProject(@Body() body: unknown) {
     return this.studio.createProject(localOwner, body);
   }
+  @Get('transcripts')
+  transcripts() {
+    return this.studio.listTranscripts(localOwner);
+  }
+  @Post('transcripts')
+  @HttpCode(202)
+  transcribe(@Body() body: unknown) {
+    return this.studio.enqueueTranscript(localOwner, body);
+  }
+  @Get('transcripts/:id')
+  transcript(@Param('id') id: string) {
+    return this.studio.transcript(localOwner, id);
+  }
   @Get('projects/:id/references')
   references(@Param('id') id: string) {
     return this.studio.listReferences(localOwner, id);
@@ -85,7 +98,9 @@ export class AiStudioController {
       ? 'image/png'
       : name.endsWith('.mp4')
         ? 'video/mp4'
-        : 'application/octet-stream';
+        : /\.(txt|srt)$/.test(name)
+          ? 'text/plain; charset=utf-8'
+          : 'application/octet-stream';
     return new StreamableFile(content, { type, disposition: `attachment; filename="${name}"` });
   }
 }
@@ -119,6 +134,15 @@ export class WorkerController {
     @Body() content: unknown,
   ) {
     return this.queue.artifact(id, name, token, content);
+  }
+  @Post('jobs/:id/transcript')
+  @HttpCode(200)
+  transcript(
+    @Param('id') id: string,
+    @Headers('x-lease-token') token: string,
+    @Body() content: unknown,
+  ) {
+    return this.queue.transcript(id, token, content);
   }
   @Post('jobs/:id/references')
   @HttpCode(200)

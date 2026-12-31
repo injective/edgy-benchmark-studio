@@ -24,6 +24,7 @@
     "check:cloud": "tsx scripts/check-cloud-library.ts",
     "check:pc-presets": "tsx scripts/check-pc-presets.ts",
     "ai:setup": "node scripts/local-ai.mjs setup && node scripts/local-ai.mjs migrate",
+    "transcribe:setup": "sh scripts/transcribe-setup.sh",
     "ai:worker": "tsx workers/ai/main.ts",
     "start:local-ai": "node scripts/local-ai.mjs start"
   },

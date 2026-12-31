@@ -11,6 +11,7 @@ import { TestLibrary } from '../components/editor/TestLibrary';
 import { ConclusionsWorkspace } from '../components/conclusions/ConclusionsWorkspace';
 import { PcConfigurationWorkspace } from '../components/pc/PcConfigurationWorkspace';
 import { AiStudioWorkspace } from '../components/ai-studio/AiStudioWorkspace';
+import { TranscriptsWorkspace } from '../components/transcripts/TranscriptsWorkspace';
 import { parseProject, validationIssues, warnings, type Project } from '../models/project';
 import { freshSample } from '../data/sample';
 import { loadProject, saveProject } from '../state/persistence';
@@ -22,18 +23,20 @@ import {
 } from '../utils/chart';
 import { exportJSON } from '../utils/export';
 
-type Workspace = 'editor' | 'conclusions' | 'pc' | 'ai';
+type Workspace = 'editor' | 'conclusions' | 'pc' | 'ai' | 'transcripts';
 const workspacePaths: Record<Workspace, string> = {
   editor: '/',
   conclusions: '/conclusions',
   pc: '/pc-config',
   ai: '/ai-studio',
+  transcripts: '/transcripts',
 };
 const workspaceTitles: Record<Workspace, [string, string]> = {
   editor: ['Benchmark editor', '01'],
   conclusions: ['Performance summary', '02'],
   pc: ['PC configuration', '03'],
   ai: ['AI 3D Studio', '04'],
+  transcripts: ['Video transcripts', '05'],
 };
 function workspaceFromPath(): Workspace {
   const path = window.location.pathname.replace(/\/$/, '') || '/';
@@ -56,6 +59,9 @@ export function App() {
   );
   const [pcVisited, setPcVisited] = useState(() => workspaceFromPath() === 'pc');
   const [aiVisited, setAiVisited] = useState(() => workspaceFromPath() === 'ai');
+  const [transcriptsVisited, setTranscriptsVisited] = useState(
+    () => workspaceFromPath() === 'transcripts',
+  );
   const upload = useRef<HTMLInputElement>(null);
   const player = useRef<PlayerRef>(null);
   const issues = validationIssues(project);
@@ -70,6 +76,7 @@ export function App() {
     if (next === 'conclusions') setConclusionsVisited(true);
     if (next === 'pc') setPcVisited(true);
     if (next === 'ai') setAiVisited(true);
+    if (next === 'transcripts') setTranscriptsVisited(true);
     setWorkspace(next);
   }
   function navigate(next: Workspace) {
@@ -233,6 +240,9 @@ export function App() {
         </button>
         <button aria-pressed={workspace === 'ai'} onClick={() => navigate('ai')}>
           AI 3D Studio
+        </button>
+        <button aria-pressed={workspace === 'transcripts'} onClick={() => navigate('transcripts')}>
+          Transcripts
         </button>
       </nav>
       <div hidden={workspace !== 'editor'}>
@@ -500,6 +510,11 @@ export function App() {
       {aiVisited && (
         <div hidden={workspace !== 'ai'}>
           <AiStudioWorkspace active={workspace === 'ai'} />
+        </div>
+      )}
+      {transcriptsVisited && (
+        <div hidden={workspace !== 'transcripts'}>
+          <TranscriptsWorkspace active={workspace === 'transcripts'} />
         </div>
       )}
       <footer className="app-footer">

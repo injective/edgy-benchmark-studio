@@ -10,14 +10,28 @@ import {
   progressSchema,
   type ClaimedJob,
 } from '../../../src/models/ai-studio.js';
+import {
+  toText,
+  transcriptResultSchema,
+  type TranscriptRequest,
+} from '../../../src/models/transcript.js';
+import type { GpuSpec } from '../../../src/models/scene-spec.js';
 import { DatabaseService } from '../database/database.service.js';
 import * as schema from '../database/schema.js';
 import { LocalArtifactStore } from '../storage/artifact-store.js';
 import { valid, validId } from './ai-studio.service.js';
 import { AiStudioSettings } from './settings.js';
 
-const { aiReferences, aiProjects, aiJobs, aiJobAttempts, aiJobEvents, aiArtifacts, aiWorkers } =
-  schema;
+const {
+  aiTranscripts,
+  aiReferences,
+  aiProjects,
+  aiJobs,
+  aiJobAttempts,
+  aiJobEvents,
+  aiArtifacts,
+  aiWorkers,
+} = schema;
 const maxAttempts = 3;
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 type Transaction = Parameters<Parameters<DatabaseService['db']['transaction']>[0]>[0];
@@ -114,13 +128,17 @@ export class QueueService {
         leaseUntil: this.leaseEnd(),
       });
       await addEvent(tx, job.id, `Attempt ${attempt} started.`);
-      const [project] = await tx.select().from(aiProjects).where(eq(aiProjects.id, job.projectId));
-      const { title, vendor, model, brief } = project;
+      const [project] = job.projectId
+        ? await tx.select().from(aiProjects).where(eq(aiProjects.id, job.projectId))
+        : [];
+      const { title = '', vendor = '', model = '', brief = '' } = project ?? {};
+      const transcribing = job.kind === 'transcribe';
       return {
         id: job.id,
         projectId: job.projectId,
         kind: job.kind,
-        payload: job.payload,
+        payload: transcribing ? null : (job.payload as GpuSpec | null),
+        request: transcribing ? (job.payload as TranscriptRequest) : undefined,
         leaseToken,
         leaseSeconds: this.settings.leaseSeconds,
         project: { title, vendor, model, brief },
@@ -199,7 +217,9 @@ export class QueueService {
     if (!Buffer.isBuffer(content) || !content.length)
       throw new BadRequestException('Send the file as application/octet-stream.');
     return this.owned(id, leaseToken, async (tx, job, attempt) => {
-      const key = [job.workspaceId, job.projectId, job.id, attempt.id, name].join('/');
+      const key = [job.workspaceId, job.projectId ?? 'transcripts', job.id, attempt.id, name].join(
+        '/',
+      );
       const store = new LocalArtifactStore(() => this.settings.artifactRoot);
       const stored = await store.put(key, content);
       await tx
@@ -218,6 +238,40 @@ export class QueueService {
     });
   }
 
+  /** The recognised text of a transcription job, sent by the lease holder. */
+  transcript(id: string, token: unknown, content: unknown) {
+    const { leaseToken } = valid(leaseSchema, { leaseToken: token });
+    if (!Buffer.isBuffer(content)) throw new BadRequestException('Send the transcript as bytes.');
+    let body: unknown;
+    try {
+      body = JSON.parse(content.toString('utf8'));
+    } catch {
+      throw new BadRequestException('The transcript is not valid JSON.');
+    }
+    const result = valid(transcriptResultSchema, body);
+    return this.owned(id, leaseToken, async (tx, job) => {
+      if (job.kind !== 'transcribe') throw new BadRequestException('Not a transcription job.');
+      const request = job.payload as TranscriptRequest;
+      const row = {
+        title: result.title,
+        source: result.source,
+        text: request.saveToDatabase ? toText(result.segments) : null,
+        segments: request.saveToDatabase ? result.segments : null,
+      };
+      await tx
+        .insert(aiTranscripts)
+        .values({
+          ...row,
+          workspaceId: job.workspaceId,
+          jobId: job.id,
+          url: request.url,
+          language: request.language,
+        })
+        .onConflictDoUpdate({ target: aiTranscripts.jobId, set: row });
+      return { ok: true };
+    });
+  }
+
   /** Photos of the claimed job's project, for the lease holder only. */
   references(id: string, body: unknown) {
     const { leaseToken } = valid(leaseSchema, body);
@@ -226,7 +280,10 @@ export class QueueService {
         .select()
         .from(aiReferences)
         .where(
-          and(eq(aiReferences.projectId, job.projectId), eq(aiReferences.machineId, job.machineId)),
+          and(
+            eq(aiReferences.projectId, job.projectId!),
+            eq(aiReferences.machineId, job.machineId),
+          ),
         )
         .orderBy(asc(aiReferences.createdAt));
       const store = new LocalArtifactStore(() => this.settings.artifactRoot);

@@ -18,6 +18,8 @@ import {
   xfxDualFanGpu,
 } from '../../../src/models/scene-spec';
 import { demo, runJob, type Client } from '../../../workers/ai/runner';
+import { toLines, toSrt, youtubeId } from '../../../src/models/transcript';
+import { parseSubtitles } from '../../../workers/ai/transcribe';
 import { AiStudioService } from './ai-studio.service';
 import { QueueService } from './queue.service';
 import { AiStudioSettings } from './settings';
@@ -169,6 +171,74 @@ describe('GPU jobs', () => {
     expect(() =>
       queue.artifact(claimed.id, '../x', claimed.leaseToken, Buffer.from('x')),
     ).toThrow();
+  });
+});
+
+describe('video transcripts', () => {
+  const request = {
+    url: 'https://youtu.be/dQw4w9WgXcQ',
+    language: 'uk' as const,
+    source: 'auto' as const,
+    saveToDatabase: true,
+    saveToFile: false,
+  };
+
+  it('accepts only YouTube video links', () => {
+    expect(youtubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1')).toBe('dQw4w9WgXcQ');
+    expect(youtubeId('https://youtube.com/shorts/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
+    for (const link of [
+      'https://example.com/watch?v=dQw4w9WgXcQ',
+      'https://youtube.com.evil.test/watch?v=dQw4w9WgXcQ',
+      'file:///etc/passwd',
+      '--exec=rm',
+    ])
+      expect(youtubeId(link)).toBeNull();
+  });
+
+  it('builds readable lines and SRT from subtitle events', () => {
+    const events = [
+      { tStartMs: 0, dDurationMs: 500, segs: [{ utf8: 'Привіт' }] },
+      { tStartMs: 600, dDurationMs: 400, segs: [{ utf8: 'світ.' }] },
+      { tStartMs: 1100, dDurationMs: 400, segs: [{ utf8: 'Далі' }] },
+      { tStartMs: 1500, segs: [{ utf8: '\n' }] },
+    ];
+    const lines = toLines(parseSubtitles(JSON.stringify({ events })));
+    expect(lines.map((line) => line.text)).toEqual(['Привіт світ.', 'Далі']);
+    expect(toSrt(lines)).toContain('1\n00:00:00,000 --> 00:00:01,000\nПривіт світ.');
+  });
+
+  it.each([true, false])('keeps the text in the database only if asked: %s', async (keep) => {
+    await studio.enqueueTranscript(localOwner, {
+      ...request,
+      saveToDatabase: keep,
+      saveToFile: !keep,
+      idempotencyKey: randomUUID(),
+    });
+    const claimed = (await queue.claim({ machineId }))!;
+    expect(claimed.request?.url).toBe(request.url);
+    const fake: Client = {
+      send,
+      upload: async (path, token, content) => {
+        const [, id, action, name] = path.split('/');
+        return action === 'transcript'
+          ? queue.transcript(id, token, content)
+          : queue.artifact(id, name, token, content);
+      },
+    };
+    await runJob(claimed, fake, async (_, { saveTranscript }) => {
+      await saveTranscript({
+        title: 'Talk',
+        source: 'tinyasr',
+        segments: [{ text: 'Привіт.', start: 0, end: 1 }],
+      });
+      return keep ? [] : [{ name: 'transcript.txt', content: Buffer.from('Привіт.') }];
+    });
+    const saved = await studio.transcript(localOwner, claimed.id);
+    expect(saved).toMatchObject({ state: 'completed', title: 'Talk' });
+    expect(saved.text).toBe(keep ? 'Привіт.\n' : null);
+    expect(saved.artifacts).toHaveLength(keep ? 0 : 1);
+    expect(await studio.listTranscripts(localOwner)).toHaveLength(1);
+    await expect(studio.transcript(stranger, claimed.id)).rejects.toThrow('not found');
   });
 });
 

@@ -7,6 +7,7 @@
 - Add reference photos and a local vision-model proposal for the card description.
 - Add custom fan positions, shroud lettering, rounded corners, swept blades, brighter lighting and an XFX dual-fan preset.
 - Show only the newest AI Studio job; earlier ones are in a collapsed history list.
+- Add a Transcripts workspace: a YouTube link becomes text from the author's subtitles or local TinyASR recognition, saved to the database and/or files. Run `npm run transcribe:setup` once.
 - Fix the renderer failing to start when `dist/` exists.
 
 ## Square corners throughout the studio — 2026-12-03

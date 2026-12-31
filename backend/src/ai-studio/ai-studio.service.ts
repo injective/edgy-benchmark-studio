@@ -12,14 +12,24 @@ import {
   retrySchema,
   type AiStatus,
 } from '../../../src/models/ai-studio.js';
+import { transcriptRequestSchema } from '../../../src/models/transcript.js';
+import type { GpuSpec } from '../../../src/models/scene-spec.js';
 import { DatabaseService } from '../database/database.service.js';
 import * as schema from '../database/schema.js';
 import { requireAccess, type Principal } from '../identity/identity.js';
 import { LocalArtifactStore } from '../storage/artifact-store.js';
 import { AiStudioSettings } from './settings.js';
 
-const { aiReferences, aiProjects, aiJobs, aiJobEvents, aiArtifacts, aiJobAttempts, aiWorkers } =
-  schema;
+const {
+  aiTranscripts,
+  aiReferences,
+  aiProjects,
+  aiJobs,
+  aiJobEvents,
+  aiArtifacts,
+  aiJobAttempts,
+  aiWorkers,
+} = schema;
 
 export function valid<T extends z.ZodType>(type: T, value: unknown): z.output<T> {
   const result = type.safeParse(value);
@@ -234,6 +244,71 @@ export class AiStudioService {
     return existing;
   }
 
+  async enqueueTranscript(principal: Principal, body: unknown, retryOfJobId?: string) {
+    requireAccess(principal, 'write');
+    const request = valid(transcriptRequestSchema, body);
+    const { idempotencyKey } = valid(retrySchema, body);
+    await this.bootstrap(principal);
+    const [created] = await this.database.db
+      .insert(aiJobs)
+      .values({
+        kind: 'transcribe',
+        idempotencyKey,
+        payload: request,
+        retryOfJobId,
+        workspaceId: principal.workspaceId,
+        requestedBy: principal.userId,
+        machineId: this.settings.machineId,
+        state: 'queued',
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (created) return created;
+    const [existing] = await this.database.db
+      .select()
+      .from(aiJobs)
+      .where(
+        and(
+          eq(aiJobs.workspaceId, principal.workspaceId),
+          eq(aiJobs.idempotencyKey, idempotencyKey),
+        ),
+      );
+    return existing;
+  }
+
+  async listTranscripts(principal: Principal) {
+    requireAccess(principal, 'read');
+    return this.database.db
+      .select({
+        id: aiJobs.id,
+        state: aiJobs.state,
+        createdAt: aiJobs.createdAt,
+        request: aiJobs.payload,
+        title: aiTranscripts.title,
+      })
+      .from(aiJobs)
+      .leftJoin(aiTranscripts, eq(aiTranscripts.jobId, aiJobs.id))
+      .where(and(eq(aiJobs.workspaceId, principal.workspaceId), eq(aiJobs.kind, 'transcribe')))
+      .orderBy(desc(aiJobs.createdAt))
+      .limit(50);
+  }
+
+  async transcript(principal: Principal, id: string) {
+    const job = await this.getJob(principal, id);
+    if (job.kind !== 'transcribe') throw new NotFoundException('Transcript not found.');
+    const [row] = await this.database.db
+      .select()
+      .from(aiTranscripts)
+      .where(eq(aiTranscripts.jobId, job.id));
+    return {
+      ...job,
+      request: job.payload,
+      title: row?.title ?? null,
+      source: row?.source ?? null,
+      text: row?.text ?? null,
+    };
+  }
+
   async getJob(principal: Principal, id: string) {
     requireAccess(principal, 'read');
     const job = await this.job(principal, id);
@@ -276,8 +351,10 @@ export class AiStudioService {
       throw new BadRequestException('Only failed or cancelled jobs can be retried.');
     // A retry repeats the original request; the client only supplies a new key.
     const { idempotencyKey } = valid(retrySchema, body);
-    const request = { kind: job.kind, spec: job.payload, idempotencyKey };
-    return this.enqueue(principal, job.projectId, request, job.id);
+    if (job.kind === 'transcribe')
+      return this.enqueueTranscript(principal, { ...job.payload, idempotencyKey }, job.id);
+    const request = { kind: job.kind, spec: job.payload as GpuSpec, idempotencyKey };
+    return this.enqueue(principal, job.projectId!, request, job.id);
   }
 
   async artifact(principal: Principal, id: string) {

@@ -13,6 +13,7 @@ const kinds = {
   analyze: 'Photo analysis',
   gpu_preview: 'Preview',
   gpu_render: 'Video',
+  transcribe: 'Transcript',
 };
 const message = (error: unknown) => (error instanceof Error ? error.message : 'Request failed.');
 

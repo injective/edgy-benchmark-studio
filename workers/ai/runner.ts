@@ -1,5 +1,6 @@
 // The queue protocol for one job: heartbeat, progress, cancellation and uploads.
 import type { ClaimedJob, workerStages } from '../../src/models/ai-studio';
+import type { TranscriptResult } from '../../src/models/transcript';
 
 export type Client = {
   send: (path: string, body: unknown) => Promise<any>;
@@ -11,6 +12,7 @@ export type Execute = (
   context: {
     signal: AbortSignal;
     photos: () => Promise<Photo[]>;
+    saveTranscript: (result: TranscriptResult) => Promise<unknown>;
     report: (stage: (typeof workerStages)[number], progress: number, message: string) => void;
   },
 ) => Promise<{ name: string; content: Buffer }[]>;
@@ -65,6 +67,8 @@ export async function runJob(job: ClaimedJob, client: Client, execute: Execute) 
         signal: controller.signal,
         photos: async () =>
           (await client.send(path('references'), { leaseToken })).references as Photo[],
+        saveTranscript: (result) =>
+          client.upload(path('transcript'), leaseToken, Buffer.from(JSON.stringify(result))),
         report: (stage, progress, message) => {
           if (!message && progress - lastProgress < 5) return;
           lastProgress = progress;

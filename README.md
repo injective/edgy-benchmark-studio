@@ -220,3 +220,11 @@ Implemented: shared preview/still/video rendering, up to 12 GPUs, Games and Synt
 - Render output is verified independently of Resolve; clean Windows 10 setup and direct Resolve 21 import need validation on the target machine.
 
 Rendering settings follow [Remotion's transparent video documentation](https://www.remotion.dev/docs/transparent-videos).
+
+## Video transcripts
+
+The `/transcripts` workspace (local profile only) turns a YouTube link into text. It takes the
+author's subtitles when the video has them, otherwise it recognises the audio locally with
+[TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) (Ukrainian, English, Russian).
+Run `npm run transcribe:setup` once, then `npm run start:local-ai`. Tools are installed under
+`~/.local/share/edgy-studio/asr`. Transcribe only videos you have the right to download.

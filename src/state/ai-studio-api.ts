@@ -8,6 +8,7 @@ import type {
   ReferenceView,
 } from '../models/ai-studio';
 import type { GpuSpec, Proposal } from '../models/scene-spec';
+import type { TranscriptDetails, TranscriptRequest, TranscriptSummary } from '../models/transcript';
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api/ai-studio/${path}`, {
@@ -27,6 +28,10 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
 
 export const aiStudioApi = {
   status: () => request<AiStatus>('status'),
+  transcripts: () => request<TranscriptSummary[]>('transcripts'),
+  transcript: (id: string) => request<TranscriptDetails>(`transcripts/${id}`),
+  createTranscript: (input: TranscriptRequest) =>
+    request<AiJob>('transcripts', { ...input, idempotencyKey: crypto.randomUUID() }),
   projects: () => request<AiProject[]>('projects'),
   createProject: (input: ProjectInput) => request<AiProject>('projects', input),
   jobs: (projectId: string) => request<AiJob[]>(`projects/${projectId}/jobs`),

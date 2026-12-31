@@ -1,6 +1,7 @@
 // Browser-safe contracts shared by the UI, the API and the worker.
 import { z } from 'zod';
 import { gpuSpecSchema, type GpuSpec } from './scene-spec.js';
+import type { TranscriptRequest } from './transcript.js';
 
 export const activeStates = [
   'planning',
@@ -25,7 +26,7 @@ export const workerStages = [
 ] as const;
 export const jobStates = ['queued', ...activeStates, 'completed', 'cancelled', 'failed'] as const;
 export type JobState = (typeof jobStates)[number];
-export type JobKind = 'demo' | 'analyze' | 'gpu_preview' | 'gpu_render';
+export type JobKind = 'demo' | 'analyze' | 'gpu_preview' | 'gpu_render' | 'transcribe';
 export type Role = 'viewer' | 'editor' | 'admin' | 'owner';
 
 export const isActive = (state: JobState) => (activeStates as readonly string[]).includes(state);
@@ -66,6 +67,8 @@ export const artifactNames = [
   'preview-back.png',
   'preview-exploded.png',
   'animation.mp4',
+  'transcript.txt',
+  'transcript.srt',
 ] as const;
 export const artifactNameSchema = z.enum(artifactNames);
 export const referenceViews = ['front', 'back', 'side', 'other'] as const;
@@ -97,9 +100,11 @@ export type AiJobDetails = AiJob & {
 export type AiStatus = { enabled: boolean; workerOnline: boolean };
 export type ClaimedJob = {
   id: string;
-  projectId: string;
+  /** Null for jobs that do not belong to a 3D project. */
+  projectId: string | null;
   kind: JobKind;
   payload: GpuSpec | null;
+  request?: TranscriptRequest;
   leaseToken: string;
   leaseSeconds: number;
   project: { title: string; vendor: string; model: string; brief: string };

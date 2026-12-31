@@ -20,6 +20,11 @@ import type {
 } from '../../../src/models/pc-preset-libraries.js';
 import type { JobKind, JobState, ReferenceView, Role } from '../../../src/models/ai-studio.js';
 import type { GpuSpec } from '../../../src/models/scene-spec.js';
+import type {
+  Segment,
+  TranscriptRequest,
+  TranscriptResult,
+} from '../../../src/models/transcript.js';
 
 export const pcPresetLibraries = pgTable('pc_preset_libraries', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -147,6 +152,7 @@ export const conclusionGroupItems = pgTable(
 );
 
 // AI 3D Studio. UUID keys and relative storage keys keep these rows movable to Neon later.
+
 const createdAt = () => timestamp('created_at', { withTimezone: true }).defaultNow().notNull();
 
 export const users = pgTable('users', {
@@ -201,15 +207,13 @@ export const aiJobs = pgTable(
     workspaceId: uuid('workspace_id')
       .notNull()
       .references(() => workspaces.id),
-    projectId: uuid('project_id')
-      .notNull()
-      .references(() => aiProjects.id),
+    projectId: uuid('project_id').references(() => aiProjects.id),
     requestedBy: uuid('requested_by')
       .notNull()
       .references(() => users.id),
     machineId: uuid('machine_id').notNull(),
     kind: text('kind').$type<JobKind>().notNull(),
-    payload: jsonb('payload').$type<GpuSpec>(),
+    payload: jsonb('payload').$type<GpuSpec | TranscriptRequest>(),
     state: text('state').$type<JobState>().notNull(),
     progress: integer('progress'),
     attempts: integer('attempts').default(0).notNull(),
@@ -295,6 +299,28 @@ export const aiReferences = pgTable(
     createdAt: createdAt(),
   },
   (table) => [index('ai_references_project_index').on(table.projectId, table.createdAt)],
+);
+
+/** One per transcription job. Text is kept here only when the user chose the database. */
+export const aiTranscripts = pgTable(
+  'ai_transcripts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    jobId: uuid('job_id')
+      .notNull()
+      .references(() => aiJobs.id),
+    url: text('url').notNull(),
+    title: text('title').notNull(),
+    language: text('language').notNull(),
+    source: text('source').$type<TranscriptResult['source']>().notNull(),
+    text: text('text'),
+    segments: jsonb('segments').$type<Segment[]>(),
+    createdAt: createdAt(),
+  },
+  (table) => [uniqueIndex('ai_transcripts_job_unique').on(table.jobId)],
 );
 
 export const aiWorkers = pgTable('ai_workers', {
