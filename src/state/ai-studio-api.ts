@@ -9,6 +9,7 @@ import type {
 } from '../models/ai-studio';
 import type { GpuSpec, Proposal } from '../models/scene-spec';
 import type { TranscriptDetails, TranscriptRequest, TranscriptSummary } from '../models/transcript';
+import type { FpsReport, FpsRequest, FpsResult, Video } from '../models/fps';
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api/ai-studio/${path}`, {
@@ -26,7 +27,36 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
   return data;
 }
 
+/** XMLHttpRequest, because fetch cannot report upload progress. */
+function addVideo(file: File, onProgress: (percent: number) => void) {
+  return new Promise<Video>((resolve, reject) => {
+    const upload = new XMLHttpRequest();
+    upload.open('POST', '/api/ai-studio/videos');
+    upload.setRequestHeader('Content-Type', 'application/x-video');
+    upload.setRequestHeader('x-file-name', encodeURIComponent(file.name));
+    upload.responseType = 'json';
+    upload.upload.onprogress = (event) => onProgress((event.loaded / file.size) * 100);
+    upload.onload = () =>
+      upload.status < 300
+        ? resolve(upload.response)
+        : reject(new Error(upload.response?.message ?? 'Upload failed.'));
+    upload.onerror = () => reject(new Error('Upload failed.'));
+    upload.send(file);
+  });
+}
+
 export const aiStudioApi = {
+  addVideo,
+  videos: () => request<Video[]>('videos'),
+  removeVideo: async (id: string) => {
+    const response = await fetch(`/api/ai-studio/videos/${id}`, { method: 'DELETE' });
+    if (!response.ok) throw new Error('Could not delete the video.');
+  },
+  frameUrl: (id: string, time: number) => `/api/ai-studio/videos/${id}/frame?time=${time}`,
+  fpsResults: () => request<FpsResult[]>('fps'),
+  analyseFps: (input: FpsRequest) =>
+    request<AiJob>('fps', { ...input, idempotencyKey: crypto.randomUUID() }),
+  fpsReport: (artifactId: string) => request<FpsReport>(`artifacts/${artifactId}`),
   status: () => request<AiStatus>('status'),
   transcripts: () => request<TranscriptSummary[]>('transcripts'),
   transcript: (id: string) => request<TranscriptDetails>(`transcripts/${id}`),

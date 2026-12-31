@@ -15,6 +15,7 @@ import {
   transcriptResultSchema,
   type TranscriptRequest,
 } from '../../../src/models/transcript.js';
+import type { FpsJobPayload } from '../../../src/models/fps.js';
 import type { GpuSpec } from '../../../src/models/scene-spec.js';
 import { DatabaseService } from '../database/database.service.js';
 import * as schema from '../database/schema.js';
@@ -137,7 +138,8 @@ export class QueueService {
         id: job.id,
         projectId: job.projectId,
         kind: job.kind,
-        payload: transcribing ? null : (job.payload as GpuSpec | null),
+        payload: transcribing || job.kind === 'fps' ? null : (job.payload as GpuSpec | null),
+        fps: job.kind === 'fps' ? (job.payload as FpsJobPayload) : undefined,
         request: transcribing ? (job.payload as TranscriptRequest) : undefined,
         leaseToken,
         leaseSeconds: this.settings.leaseSeconds,
@@ -217,7 +219,7 @@ export class QueueService {
     if (!Buffer.isBuffer(content) || !content.length)
       throw new BadRequestException('Send the file as application/octet-stream.');
     return this.owned(id, leaseToken, async (tx, job, attempt) => {
-      const key = [job.workspaceId, job.projectId ?? 'transcripts', job.id, attempt.id, name].join(
+      const key = [job.workspaceId, job.projectId ?? (job.kind === 'fps' ? 'fps' : 'transcripts'), job.id, attempt.id, name].join(
         '/',
       );
       const store = new LocalArtifactStore(() => this.settings.artifactRoot);

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -8,12 +9,16 @@ import {
   Inject,
   Param,
   Post,
+  Query,
+  Req,
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { localOwner } from '../identity/identity.js';
 import { AiStudioService } from './ai-studio.service.js';
 import { LocalProfileGuard, WorkerGuard } from './guards.js';
+import { FpsService } from './fps.service.js';
 import { QueueService } from './queue.service.js';
 
 @Controller('ai-studio')
@@ -102,6 +107,41 @@ export class AiStudioController {
           ? 'text/plain; charset=utf-8'
           : 'application/octet-stream';
     return new StreamableFile(content, { type, disposition: `attachment; filename="${name}"` });
+  }
+}
+
+@Controller('ai-studio')
+@UseGuards(LocalProfileGuard)
+export class FpsController {
+  constructor(@Inject(FpsService) private readonly fps: FpsService) {}
+
+  @Get('videos')
+  videos() {
+    return this.fps.listVideos(localOwner);
+  }
+  // The body is the file itself; no body parser accepts its type, so it arrives as a stream.
+  @Post('videos')
+  addVideo(@Headers('x-file-name') name: string, @Req() request: Request) {
+    if (request.headers['content-type'] !== 'application/x-video')
+      throw new BadRequestException('Send the video as application/x-video.');
+    return this.fps.addVideo(localOwner, name, request);
+  }
+  @Get('videos/:id/frame')
+  async frame(@Param('id') id: string, @Query('time') time: string) {
+    return new StreamableFile(await this.fps.frame(localOwner, id, time), { type: 'image/jpeg' });
+  }
+  @Delete('videos/:id')
+  removeVideo(@Param('id') id: string) {
+    return this.fps.removeVideo(localOwner, id);
+  }
+  @Get('fps')
+  results() {
+    return this.fps.listResults(localOwner);
+  }
+  @Post('fps')
+  @HttpCode(202)
+  analyse(@Body() body: unknown) {
+    return this.fps.enqueue(localOwner, body);
   }
 }
 

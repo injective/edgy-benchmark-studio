@@ -2,6 +2,7 @@
 
 ## AI 3D Studio foundation — 2026-12-29
 
+- FPS from video: upload a recording with an FPS overlay, mark the counter on a frame and get the average, range and (if the overlay shows it) 1% low. Needs FFmpeg and Tesseract.
 - Add the `/ai-studio` workspace, a local database profile, migration 0004, a durable job queue with leases, a demo worker and local artifact storage.
 - Add the editable GPU Blender template with preview stills, `.blend` / `.glb` export and turntable or exploded-view MP4.
 - Add reference photos and a local vision-model proposal for the card description.

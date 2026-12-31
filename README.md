@@ -221,6 +221,10 @@ Implemented: shared preview/still/video rendering, up to 12 GPUs, Games and Synt
 
 Rendering settings follow [Remotion's transparent video documentation](https://www.remotion.dev/docs/transparent-videos).
 
+## FPS from video
+
+Runs in the local profile (`npm run start:local-ai`) and needs FFmpeg and Tesseract (`brew install tesseract` on macOS). Open `/fps`, add a recording that has an FPS overlay, drag a rectangle around the number (and around 1% low if shown) and press **Count FPS**. The result is the average of the numbers the overlay displayed, not of every game frame. The app keeps its own copy of each video until you delete it.
+
 ## Video transcripts
 
 The `/transcripts` workspace (local profile only) turns a YouTube link into text. It takes the

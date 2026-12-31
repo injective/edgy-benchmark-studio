@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { gpuSpecSchema, type GpuSpec } from './scene-spec.js';
 import type { TranscriptRequest } from './transcript.js';
+import type { FpsJobPayload } from './fps.js';
 
 export const activeStates = [
   'planning',
@@ -26,7 +27,7 @@ export const workerStages = [
 ] as const;
 export const jobStates = ['queued', ...activeStates, 'completed', 'cancelled', 'failed'] as const;
 export type JobState = (typeof jobStates)[number];
-export type JobKind = 'demo' | 'analyze' | 'gpu_preview' | 'gpu_render' | 'transcribe';
+export type JobKind = 'demo' | 'analyze' | 'gpu_preview' | 'gpu_render' | 'transcribe' | 'fps';
 export type Role = 'viewer' | 'editor' | 'admin' | 'owner';
 
 export const isActive = (state: JobState) => (activeStates as readonly string[]).includes(state);
@@ -69,6 +70,7 @@ export const artifactNames = [
   'animation.mp4',
   'transcript.txt',
   'transcript.srt',
+  'fps.json',
 ] as const;
 export const artifactNameSchema = z.enum(artifactNames);
 export const referenceViews = ['front', 'back', 'side', 'other'] as const;
@@ -105,6 +107,7 @@ export type ClaimedJob = {
   kind: JobKind;
   payload: GpuSpec | null;
   request?: TranscriptRequest;
+  fps?: FpsJobPayload;
   leaseToken: string;
   leaseSeconds: number;
   project: { title: string; vendor: string; model: string; brief: string };

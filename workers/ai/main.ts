@@ -1,6 +1,7 @@
 import '../../backend/src/config/environment';
 import { renderGpu } from './blender';
 import { transcribe } from './transcribe';
+import { readFps } from './fps';
 import { analyzePhotos } from './vision';
 import { demo, runJob, type Client } from './runner';
 
@@ -47,7 +48,9 @@ for (;;) {
             ? analyzePhotos
             : job.kind === 'transcribe'
               ? transcribe
-              : renderGpu,
+              : job.kind === 'fps'
+                ? readFps
+                : renderGpu,
       );
     else await new Promise((done) => setTimeout(done, 2000));
   } catch (error) {

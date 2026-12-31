@@ -25,6 +25,7 @@ import type {
   TranscriptRequest,
   TranscriptResult,
 } from '../../../src/models/transcript.js';
+import type { FpsJobPayload } from '../../../src/models/fps.js';
 
 export const pcPresetLibraries = pgTable('pc_preset_libraries', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -213,7 +214,7 @@ export const aiJobs = pgTable(
       .references(() => users.id),
     machineId: uuid('machine_id').notNull(),
     kind: text('kind').$type<JobKind>().notNull(),
-    payload: jsonb('payload').$type<GpuSpec | TranscriptRequest>(),
+    payload: jsonb('payload').$type<GpuSpec | TranscriptRequest | FpsJobPayload>(),
     state: text('state').$type<JobState>().notNull(),
     progress: integer('progress'),
     attempts: integer('attempts').default(0).notNull(),
@@ -321,6 +322,26 @@ export const aiTranscripts = pgTable(
     createdAt: createdAt(),
   },
   (table) => [uniqueIndex('ai_transcripts_job_unique').on(table.jobId)],
+);
+
+/** A recording uploaded for FPS analysis. The file lives under the artifact root. */
+export const aiVideos = pgTable(
+  'ai_videos',
+  {
+    id: uuid('id').primaryKey(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    machineId: uuid('machine_id').notNull(),
+    name: text('name').notNull(),
+    storageKey: text('storage_key').notNull(),
+    bytes: doublePrecision('bytes').notNull(),
+    duration: doublePrecision('duration').notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index('ai_videos_workspace_index').on(table.workspaceId, table.createdAt)],
 );
 
 export const aiWorkers = pgTable('ai_workers', {

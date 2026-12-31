@@ -353,6 +353,22 @@ export class AiStudioService {
     const { idempotencyKey } = valid(retrySchema, body);
     if (job.kind === 'transcribe')
       return this.enqueueTranscript(principal, { ...job.payload, idempotencyKey }, job.id);
+    if (job.kind === 'fps') {
+      const [created] = await this.database.db
+        .insert(aiJobs)
+        .values({
+          kind: 'fps',
+          idempotencyKey,
+          payload: job.payload,
+          retryOfJobId: job.id,
+          workspaceId: job.workspaceId,
+          requestedBy: principal.userId,
+          machineId: this.settings.machineId,
+          state: 'queued',
+        })
+        .returning();
+      return created;
+    }
     const request = { kind: job.kind, spec: job.payload as GpuSpec, idempotencyKey };
     return this.enqueue(principal, job.projectId!, request, job.id);
   }

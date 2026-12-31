@@ -12,6 +12,7 @@ import { ConclusionsWorkspace } from '../components/conclusions/ConclusionsWorks
 import { PcConfigurationWorkspace } from '../components/pc/PcConfigurationWorkspace';
 import { AiStudioWorkspace } from '../components/ai-studio/AiStudioWorkspace';
 import { TranscriptsWorkspace } from '../components/transcripts/TranscriptsWorkspace';
+import { FpsWorkspace } from '../components/fps/FpsWorkspace';
 import { parseProject, validationIssues, warnings, type Project } from '../models/project';
 import { freshSample } from '../data/sample';
 import { loadProject, saveProject } from '../state/persistence';
@@ -23,13 +24,14 @@ import {
 } from '../utils/chart';
 import { exportJSON } from '../utils/export';
 
-type Workspace = 'editor' | 'conclusions' | 'pc' | 'ai' | 'transcripts';
+type Workspace = 'editor' | 'conclusions' | 'pc' | 'ai' | 'transcripts' | 'fps';
 const workspacePaths: Record<Workspace, string> = {
   editor: '/',
   conclusions: '/conclusions',
   pc: '/pc-config',
   ai: '/ai-studio',
   transcripts: '/transcripts',
+  fps: '/fps',
 };
 const workspaceTitles: Record<Workspace, [string, string]> = {
   editor: ['Benchmark editor', '01'],
@@ -37,6 +39,7 @@ const workspaceTitles: Record<Workspace, [string, string]> = {
   pc: ['PC configuration', '03'],
   ai: ['AI 3D Studio', '04'],
   transcripts: ['Video transcripts', '05'],
+  fps: ['FPS from video', '06'],
 };
 function workspaceFromPath(): Workspace {
   const path = window.location.pathname.replace(/\/$/, '') || '/';
@@ -62,6 +65,7 @@ export function App() {
   const [transcriptsVisited, setTranscriptsVisited] = useState(
     () => workspaceFromPath() === 'transcripts',
   );
+  const [fpsVisited, setFpsVisited] = useState(() => workspaceFromPath() === 'fps');
   const upload = useRef<HTMLInputElement>(null);
   const player = useRef<PlayerRef>(null);
   const issues = validationIssues(project);
@@ -77,6 +81,7 @@ export function App() {
     if (next === 'pc') setPcVisited(true);
     if (next === 'ai') setAiVisited(true);
     if (next === 'transcripts') setTranscriptsVisited(true);
+    if (next === 'fps') setFpsVisited(true);
     setWorkspace(next);
   }
   function navigate(next: Workspace) {
@@ -243,6 +248,9 @@ export function App() {
         </button>
         <button aria-pressed={workspace === 'transcripts'} onClick={() => navigate('transcripts')}>
           Transcripts
+        </button>
+        <button aria-pressed={workspace === 'fps'} onClick={() => navigate('fps')}>
+          FPS from video
         </button>
       </nav>
       <div hidden={workspace !== 'editor'}>
@@ -515,6 +523,11 @@ export function App() {
       {transcriptsVisited && (
         <div hidden={workspace !== 'transcripts'}>
           <TranscriptsWorkspace active={workspace === 'transcripts'} />
+        </div>
+      )}
+      {fpsVisited && (
+        <div hidden={workspace !== 'fps'}>
+          <FpsWorkspace active={workspace === 'fps'} />
         </div>
       )}
       <footer className="app-footer">

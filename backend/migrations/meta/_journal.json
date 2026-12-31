@@ -57,6 +57,13 @@
       "when": 1798656258910,
       "tag": "0007_spooky_zarda",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798724974256,
+      "tag": "0008_fearless_firedrake",
+      "breakpoints": true
     }
   ]
 }
