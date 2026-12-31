@@ -6,5 +6,5 @@
     "resolveJsonModule": true, "noEmit": true, "types": ["node", "vite/client"],
     "forceConsistentCasingInFileNames": true, "noUnusedLocals": true, "noUnusedParameters": true
   },
-  "include": ["src", "remotion", "scripts", "vite.config.ts"]
+  "include": ["src", "remotion", "scripts", "workers", "vite.config.ts"]
 }

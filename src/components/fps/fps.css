@@ -1,0 +1,87 @@
+.fps {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 24px 24px;
+  display: grid;
+  gap: 16px;
+}
+.fps .panel {
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+.fps .panel > label {
+  display: grid;
+  gap: 6px;
+}
+.fps fieldset label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.fps progress,
+.fps input[type='range'] {
+  width: 100%;
+}
+.fps-frame {
+  position: relative;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.fps-frame img {
+  display: block;
+  width: 100%;
+}
+.fps-box {
+  position: absolute;
+  box-sizing: content-box;
+  border: 2px solid #ff2d75;
+  margin: -2px;
+  pointer-events: none;
+  color: #ff2d75;
+  font-size: 12px;
+  font-weight: 700;
+  text-indent: calc(100% + 6px);
+  white-space: nowrap;
+}
+.fps-box.low {
+  border-color: #00c2ff;
+  color: #00c2ff;
+}
+.fps-range,
+.fps-actions,
+.fps-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.fps-numbers dd {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+}
+.fps-chart {
+  width: 100%;
+  height: 120px;
+}
+.fps summary {
+  cursor: pointer;
+}
+.fps ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.fps ul button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+}
+.fps input[type='radio'] {
+  width: auto;
+  margin: 0;
+}

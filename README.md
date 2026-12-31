@@ -12,6 +12,12 @@ The library API runs locally on port 4175. Vite forwards `/api/library` to it an
 
 Neon CLI setup is also supported: `neon deploy` writes `.env.local`; the backend reads it before `.env` and accepts `DATABASE_URL_UNPOOLED` for migrations. This checkout has already been connected and migrated. With Vite and the library API running, `npm run check:cloud` verifies real cloud writes and cleans up its own temporary test data.
 
+## AI 3D Studio (local prototype)
+
+Needs a local PostgreSQL on `127.0.0.1:5432`. Run `npm run ai:setup` once (creates `.env.local-ai`, the `edgy_local` database and its tables), then `npm run start:local-ai` and open [AI 3D Studio](http://127.0.0.1:5173/ai-studio). This profile never reads the Neon settings, so the test library is empty while it runs. With plain `npm start` the AI workspace is disabled. Edit the card description (JSON, millimetres), choose **Build preview**, check the four views, then **Render video from this preview** for a 10-second 720p MP4 (`animation.type`: `turntable` or `exploded`). Needs Blender (`BLENDER_BIN` overrides the macOS path) and `ffmpeg`. The card is a generic illustrative template, not a specific product.
+
+Optionally add up to 8 JPEG or PNG photos and press **Describe from photos**: a local Ollama model (`AI_MODEL`, default `muse-glimmer:30b-mlx`) proposes fan count and colors. Millimetres are never measured from photos; check them by hand.
+
 ## Chart settings and export
 
 The benchmark editor keeps **Export graphics** visible in the right panel. Click **Chart settings** above it to open a wide settings window:
@@ -214,3 +220,15 @@ Implemented: shared preview/still/video rendering, up to 12 GPUs, Games and Synt
 - Render output is verified independently of Resolve; clean Windows 10 setup and direct Resolve 21 import need validation on the target machine.
 
 Rendering settings follow [Remotion's transparent video documentation](https://www.remotion.dev/docs/transparent-videos).
+
+## FPS from video
+
+Runs in the local profile (`npm run start:local-ai`) and needs FFmpeg and Tesseract (`brew install tesseract` on macOS). Open `/fps`, add a recording that has an FPS overlay, drag a rectangle around the number (and around 1% low if shown) and press **Count FPS**. The result is the average of the numbers the overlay displayed, not of every game frame. The app keeps its own copy of each video until you delete it.
+
+## Video transcripts
+
+The `/transcripts` workspace (local profile only) turns a YouTube link into text. It takes the
+author's subtitles when the video has them, otherwise it recognises the audio locally with
+[TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) (Ukrainian, English, Russian).
+Run `npm run transcribe:setup` once, then `npm run start:local-ai`. Tools are installed under
+`~/.local/share/edgy-studio/asr`. Transcribe only videos you have the right to download.

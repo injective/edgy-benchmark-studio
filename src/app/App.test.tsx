@@ -180,3 +180,17 @@ it('keeps export visible and edits chart settings in a categorized live modal', 
   fireEvent.click(screen.getByRole('dialog'));
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+it('opens AI Studio by URL, explains how to start it and returns with Back', async () => {
+  vi.stubGlobal('fetch', async () => new Response('', { status: 502 }));
+  window.history.replaceState({}, '', '/ai-studio');
+  render(<App />);
+  expect(screen.getByRole('heading', { name: /AI 3D Studio/, level: 1 })).toBeTruthy();
+  expect(await screen.findByText('The AI Studio API is unavailable.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Benchmark editor' }));
+  expect(window.location.pathname).toBe('/');
+  window.history.replaceState({}, '', '/ai-studio');
+  fireEvent.popState(window);
+  expect(screen.getByRole('heading', { name: /AI 3D Studio/, level: 1 })).toBeTruthy();
+  vi.unstubAllGlobals();
+});
